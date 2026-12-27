@@ -1,0 +1,10 @@
+hotkey: {trigger_key: mbutton, min_press_ms: 320}
+audio: {sample_rate: 16000, sound_Cue: true, preferred_device_keywords: []}
+asr: {language: auto, use_itn: true, num_threads: 4}
+mode: {default_mode: direct, punctuation_style: standard}
+llm:
+  active_provider: cloud
+  cloud: {base_url: 'https://api.deepseek.com/v1', api_key: '', model: deepseek-flash, timeout_sec: 12}
+  local: {base_url: 'http://127.0.0.1:11434/v1', api_key: '', model: 'qwen2.5:3b', timeout_sec: 45}
+game_guard: {enabled: true, process_blacklist: ['League of Legends.exe', 'cs2.exe', 'valorant-win64-shipping.exe']}
+ui: {theme_mode: time}

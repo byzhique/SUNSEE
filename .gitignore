@@ -1,0 +1,31 @@
+# Python & virtual environments
+.venv/
+.runtime/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build & release artifacts (upload zips/dmgs to GitHub Releases instead)
+dist/
+build/
+*.spec
+*.zip
+*.dmg
+*.exe
+发行包_可分享/
+
+# Large offline models (downloaded separately / bundled in Releases)
+models/
+
+# Private runtime data, logs & meeting archives
+meetings/
+vox.log
+*.log
+.show_dashboard
+instance.lock
+.env
+*.local.yaml
+
+# OS metadata
+.DS_Store
+Thumbs.db
