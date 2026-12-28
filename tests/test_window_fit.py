@@ -25,7 +25,11 @@ class Layout(unittest.TestCase):
         self.w.get_cfg = lambda: cfg
         self.w.notify_tray = Mock()
         self.w.on_quit_app = Mock()
-        self.w.tile_dictate._on_click()
+        self.w.refresh_home_data()
+        self.assertIn("F9", self.w.dictation_hint.text())
+        self.assertLess(self.w.dictation_hint.geometry().bottom(), self.w.tile_dictate.y())
+        self.assertLessEqual(self.w.tile_dictate.height(), 44)
+        self.w.tile_dictate.click()
         self.assertFalse(self.w.isVisible())
         self.w.show()
         self.w.close()
@@ -61,7 +65,7 @@ class Layout(unittest.TestCase):
                 self.assertTrue(area.contains(w.geometry()))
     def test_reflow(self):
         w=self.w
-        for page in (1,2):
+        for page in (0,1,2):
             w.navigate_to(page,animate=False);w.resize(900,540);QTest.qWait(50)
             if page==1:self.assertEqual(w.stack.currentWidget().horizontalScrollBar().maximum(),0)
             for sc in w.stack.currentWidget().findChildren(QScrollArea):
@@ -69,7 +73,7 @@ class Layout(unittest.TestCase):
                     self.assertNotEqual(sc.horizontalScrollBarPolicy(),Qt.ScrollBarAlwaysOff)
     def test_resize(self):
         w=self.w
-        for page in (1,2):
+        for page in (0,1,2):
             w.navigate_to(page,animate=False);self.app.processEvents()
             w.setGeometry(8,8,650,440);self.app.processEvents()
             pos=QPoint(w.width()-9,w.height()-9);grip=w.childAt(pos) or w
@@ -80,6 +84,15 @@ class Layout(unittest.TestCase):
             self.assertEqual(w.size(),QSize(695,477))
             w.navigate_to(0,animate=False);w.navigate_to(page,animate=False)
             self.assertEqual(w.size(),QSize(695,477))
+    def test_demo_lifecycle(self):
+        self.w.navigate_to(0, animate=False)
+        self.assertTrue(self.w.demo.timer.isActive())
+        self.w.navigate_to(1, animate=False)
+        self.assertFalse(self.w.demo.timer.isActive())
+        self.w.navigate_to(0, animate=False)
+        self.w.hide()
+        self.assertFalse(self.w.demo.timer.isActive())
+
     def test_general_narrow(self):
         w=self.w;w.navigate_to(2,0,False);w.resize(800,530);QTest.qWait(60)
         self.assertEqual(w.settings_panel.stack.currentWidget().horizontalScrollBar().maximum(),0)
