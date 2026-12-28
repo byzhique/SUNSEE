@@ -3,13 +3,16 @@ set -e
 
 cd "$(dirname "$0")"
 SRC_DIR="$(pwd)"
-APP_SUPPORT="$HOME/Library/Application Support/VOX-ShengXi"
+APP_SUPPORT="$HOME/Library/Application Support/SUNSEE"
+if [ -d "$HOME/Library/Application Support/VOX-ShengXi" ]; then
+    APP_SUPPORT="$HOME/Library/Application Support/VOX-ShengXi"
+fi
 RUNTIME_DIR="$APP_SUPPORT/runtime"
 VENV_DIR="$APP_SUPPORT/.venv"
 APP_BUNDLE="/Applications/SUNSEE.app"
 
 echo "============================================================"
-echo "  SUNSEE · 声息 (v3.0 macOS) —— 一键部署到「应用程序」并启动"
+echo "  SUNSEE · 声息 (v3.0.1 macOS) —— 一键部署到「应用程序」并启动"
 echo "  离线语音转写 · 智能改写与纪要请自备密钥或接入本地模型"
 echo "============================================================"
 echo ""
@@ -89,9 +92,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.sunsee.voice</string>
     <key>CFBundleVersion</key>
-    <string>3.0.0</string>
+    <string>3.0.1</string>
     <key>CFBundleShortVersionString</key>
-    <string>3.0</string>
+    <string>3.0.1</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
