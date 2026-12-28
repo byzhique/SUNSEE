@@ -96,8 +96,12 @@ class MeetingPanel(QWidget):
         # Control Bar Sheet
         ctrl = QFrame()
         ctrl.setProperty("class", "Sheet")
-        cl = QHBoxLayout(ctrl)
-        cl.setContentsMargins(16, 11, 16, 11)
+        self.tools = QHBoxLayout(ctrl)
+        self.tools.setContentsMargins(14, 10, 14, 10)
+        self.tools.setSpacing(8)
+        cl = QHBoxLayout()
+        self.tools.addLayout(cl)
+        cl.setContentsMargins(0,0,0,0)
         cl.setSpacing(10)
 
         self.btn_start = QPushButton("开始记录")
@@ -155,13 +159,17 @@ class MeetingPanel(QWidget):
         self.lbl_timer = QLabel("● 待机 00:00")
         self.lbl_timer.setObjectName("StatusPill")
 
+        cl = QHBoxLayout()
+        cl.setSpacing(8)
+        self.tools.addLayout(cl)
         cl.addWidget(lbl_freq)
         cl.addWidget(self.seg_interval)
+        cl.addStretch(1)
         cl.addWidget(self.lbl_timer)
         right.addWidget(ctrl)
 
         # Dual Rich-Editorial Panes
-        panes = QHBoxLayout()
+        self.panes = panes = QHBoxLayout()
         panes.setSpacing(12)
 
         tr_sheet = QFrame()
@@ -232,6 +240,14 @@ class MeetingPanel(QWidget):
 
         self.refresh_archives()
         self.apply_palette(self._current_palette())
+
+    def fit_viewport(self, width):
+        # Check the viewport, not the content: a wide toolbar can prevent its own shrink.
+        for layout in (self.tools, self.panes):
+            needed = sum(layout.itemAt(i).minimumSize().width() for i in range(layout.count()))
+            needed += layout.contentsMargins().left()+layout.contentsMargins().right()+layout.spacing()
+            horizontal = width >= needed + 196 + 14 + 42 + 12
+            layout.setDirection(QHBoxLayout.LeftToRight if horizontal else QHBoxLayout.TopToBottom)
 
     def _current_palette(self) -> dict[str, str]:
         return get_palette(str(self.get_cfg().get("ui", {}).get("theme_mode", "time")))

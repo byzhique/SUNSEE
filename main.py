@@ -1,4 +1,4 @@
-"""SUNSEE v3.0.1 — Main Application Entrypoint.
+"""SUNSEE v3.0.2 — Main Application Entrypoint.
 - Unified Single-Stage Frameless App Shell (Home <-> Meeting <-> Settings in one rounded window).
 - Unified Dynamic Capsule Overlay (Standby hint + Live speech waveform + AI thinking in ONE pill).
 - Closed-Loop Meeting Engine (Silero VAD breath segmentation + WASAPI System Loopback + Local Archive).
@@ -14,7 +14,8 @@ import time
 import yaml
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
+from dashboard_ui import is_autostart_enabled, set_autostart_enabled
 import pyperclip
 
 from app_shell import SunseeAppWindow
@@ -63,6 +64,7 @@ class SunseeApp:
         self.capsule = BreathingCapsuleOverlay(
             get_cfg=self.get_config,
             on_open_home=self.open_home,
+            on_close=self._close_capsule,
             on_quit_app=self.shutdown,
         )
         self.signals.state_changed.connect(self.capsule.set_capsule_state)
@@ -140,6 +142,7 @@ class SunseeApp:
             on_quit_app=self.shutdown,
             switch_mic_cb=self._switch_mic,
             relaunch_admin_cb=self._relaunch_as_admin,
+            notify_tray=self.tray.notify,
         )
 
         self._show_flag = BASE_DIR / ".show_dashboard"
@@ -147,7 +150,7 @@ class SunseeApp:
         self._ipc_timer.setInterval(350)
         self._ipc_timer.timeout.connect(self._check_show_signal)
         self._ipc_timer.start()
-        logging.info("SUNSEE v3.0.1 ready. Trigger key=%s", self.cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
+        logging.info("SUNSEE v3.0.2 ready. Trigger key=%s", self.cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
 
     def _load_config(self) -> dict:
         if not CONFIG_PATH.exists():
@@ -289,6 +292,35 @@ class SunseeApp:
         if relaunch_as_admin(str(Path(__file__).resolve())):
             self.shutdown()
 
+    def _close_capsule(self) -> None:
+        self.capsule.dismiss_standby()
+        self.shell._on_close_clicked()
+
+    def setup_login(self) -> None:
+        if "--silent" in sys.argv:
+            return
+        cfg = self.get_config()
+        ui = cfg.setdefault("ui", {})
+        enabled = is_autostart_enabled()
+        if not enabled and not ui.get("login_prompt_seen"):
+            key = describe_trigger_spec(cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
+            answer = QMessageBox.question(
+                self.shell, "登录后自动启动 SUNSEE？",
+                f"在输入框按住{key}说话，松开即可输入。\n\n是否在登录系统后自动在后台待命？可在「通用与外观」中更改。",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+            )
+            enabled = answer == QMessageBox.Yes
+        if enabled:
+            try:
+                set_autostart_enabled(True, BASE_DIR)
+            except OSError as exc:
+                QMessageBox.warning(self.shell, "开机自启设置失败", str(exc))
+                return
+        if not ui.get("login_prompt_seen"):
+            ui["login_prompt_seen"] = True
+            self.save_config()
+        self.shell.settings_panel.load_overview_data()
+
     def open_home(self, _unused: int = 0) -> None:
         self.capsule.dismiss_standby()
         self.shell.show_view(SunseeAppWindow.VIEW_HOME)
@@ -324,7 +356,7 @@ class SunseeApp:
         self.hotkey.stop()
         self.audio.close()
         self.capsule.dismiss_standby()
-        self.shell.close()
+        self.shell.hide()
         self.tray.tray.hide()
         self.qt_app.quit()
 
@@ -353,6 +385,8 @@ def _acquire_single_instance_lock() -> bool:
 
 def main() -> int:
     if not _acquire_single_instance_lock():
+        if "--silent" in sys.argv:
+            return 0
         try:
             (BASE_DIR / ".show_dashboard").write_text("1", encoding="utf-8")
         except Exception:
@@ -366,6 +400,7 @@ def main() -> int:
     controller = SunseeApp(app)
     if "--silent" not in sys.argv:
         controller.open_home()
+    QTimer.singleShot(0, controller.setup_login)
     return app.exec()
 
 

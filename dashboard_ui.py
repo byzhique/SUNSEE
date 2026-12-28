@@ -1,4 +1,4 @@
-"""SUNSEE v3.0.1 Pure Settings Panel (embedded inside Frameless Single-Stage Shell).
+"""SUNSEE v3.0.2 Pure Settings Panel (embedded inside Frameless Single-Stage Shell).
 - Zero duplicate brand header, zero redundant 试音沙盒, zero mixed-in Meeting tab!
 - 4 pure settings categories:
   1. 通用与外观 (4-mode appearance, click-to-bind keycap, punctuation habit, AI logic toggle, quiet toggles)
@@ -119,14 +119,18 @@ def set_autostart_enabled(enable: bool, project_dir: Path) -> None:
             py_bin = project_dir / ".venv" / "bin" / "python"
             if not py_bin.exists():
                 py_bin = Path(sys.executable)
-            args = [str(py_bin), str(project_dir / "main.py"), "--silent"]
+            args = [str(py_bin), str(Path(__file__).resolve().with_name("main.py")), "--silent"]
         plist_data = {
             "Label": "com.sunsee.voice",
             "ProgramArguments": args,
             "RunAtLoad": True,
             "KeepAlive": False,
         }
-        MAC_LAUNCH_AGENT_PLIST.write_bytes(plistlib.dumps(plist_data))
+        payload = plistlib.dumps(plist_data)
+        if not MAC_LAUNCH_AGENT_PLIST.exists() or MAC_LAUNCH_AGENT_PLIST.read_bytes() != payload:
+            pending = MAC_LAUNCH_AGENT_PLIST.with_suffix(".tmp")
+            pending.write_bytes(payload)
+            pending.replace(MAC_LAUNCH_AGENT_PLIST)
         return
 
     if not IS_WIN:
@@ -134,17 +138,17 @@ def set_autostart_enabled(enable: bool, project_dir: Path) -> None:
     if getattr(sys, "frozen", False):
         cmd = f'"{Path(sys.executable).resolve()}" --silent'
     else:
-        pythonw = project_dir / ".venv" / "Scripts" / "pythonw.exe"
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
         main_py = project_dir / "main.py"
         cmd = f'"{pythonw}" "{main_py}" --silent'
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, AUTOSTART_REG_PATH, 0, winreg.KEY_SET_VALUE) as key:
+        if enable:
+            winreg.SetValueEx(key, AUTOSTART_REG_NAME, 0, winreg.REG_SZ, cmd)
         try:
             winreg.DeleteValue(key, LEGACY_REG_NAME)
         except FileNotFoundError:
             pass
-        if enable:
-            winreg.SetValueEx(key, AUTOSTART_REG_NAME, 0, winreg.REG_SZ, cmd)
-        else:
+        if not enable:
             try:
                 winreg.DeleteValue(key, AUTOSTART_REG_NAME)
             except FileNotFoundError:
@@ -282,7 +286,7 @@ class SettingsPanel(QWidget):
         status_row.addWidget(status_txt, 1)
         sb_lay.addLayout(status_row)
 
-        ver_lbl = QLabel("  SUNSEE v3.0.1")
+        ver_lbl = QLabel("  SUNSEE v3.0.2")
         ver_lbl.setProperty("class", "SidebarVer")
         ver_lbl.setContentsMargins(6, 2, 6, 0)
         sb_lay.addWidget(ver_lbl)
@@ -303,7 +307,8 @@ class SettingsPanel(QWidget):
     def _wrap_scroll(self, content: QWidget) -> QScrollArea:
         sc = QScrollArea()
         sc.setWidgetResizable(True)
-        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        sc.horizontalScrollBar().setStyleSheet("QScrollBar:horizontal {height:12px;}")
         sc.setFrameShape(QFrame.Shape.NoFrame)
         sc.setWidget(content)
         return sc
@@ -350,12 +355,14 @@ class SettingsPanel(QWidget):
         t.setProperty("class", "PageTitle")
         d = QLabel("自定义外观主题、说话快捷键、断句习惯与静默运行偏好。")
         d.setProperty("class", "PageDesc")
+        d.setWordWrap(True)
         h_left.addWidget(t)
         h_left.addWidget(d)
         head_row.addLayout(h_left, 1)
 
         self.lbl_status_pill = QLabel("检测中…")
         self.lbl_status_pill.setObjectName("StatusPill")
+        self.lbl_status_pill.setWordWrap(True)
         head_row.addWidget(self.lbl_status_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(head_row)
 
@@ -365,6 +372,7 @@ class SettingsPanel(QWidget):
         ax_lay.setContentsMargins(18, 10, 18, 10)
         ax_lbl = QLabel("macOS 尚未授予「辅助功能」权限，热键与自动上屏无法生效。")
         ax_lbl.setProperty("class", "HintLabel")
+        ax_lbl.setWordWrap(True)
         btn_ax = QPushButton("打开权限设置")
         btn_ax.setProperty("class", "PrimaryBtn")
         btn_ax.clicked.connect(open_macos_accessibility_settings)
@@ -479,6 +487,15 @@ class SettingsPanel(QWidget):
             "登录系统后直接常驻托盘待命，不弹出窗口",
             self.tog_autostart,
         ))
+        s2.addWidget(_make_divider())
+        self.close_action = QComboBox()
+        self.close_action.addItem("隐藏到托盘", "tray")
+        self.close_action.addItem("每次询问", "ask")
+        self.close_action.addItem("退出 SUNSEE", "quit")
+        self.close_action.currentIndexChanged.connect(self._change_close_action)
+        s2.addWidget(_make_setting_row(
+            "点击关闭按钮时", "隐藏后仍能按住快捷键说话，退出后停止语音输入", self.close_action,
+        ))
         if IS_WIN:
             s2.addWidget(_make_divider())
             elevated = is_process_elevated()
@@ -521,6 +538,7 @@ class SettingsPanel(QWidget):
         t.setProperty("class", "PageTitle")
         d = QLabel("低延迟、0 显存占用，负责语音逻辑重构与会议纪要提炼。")
         d.setProperty("class", "PageDesc")
+        d.setWordWrap(True)
         lay.addWidget(t)
         lay.addWidget(d)
 
@@ -663,6 +681,7 @@ class SettingsPanel(QWidget):
         t.setProperty("class", "PageTitle")
         d = QLabel("修正易错专有名词与行业术语，保存后立即生效。")
         d.setProperty("class", "PageDesc")
+        d.setWordWrap(True)
         lay.addWidget(t)
         lay.addWidget(d)
 
@@ -725,6 +744,7 @@ class SettingsPanel(QWidget):
         t.setProperty("class", "PageTitle")
         d = QLabel("双击任意卡片即可重新复制到剪贴板（保留最近 30 条语音输入）。")
         d.setProperty("class", "PageDesc")
+        d.setWordWrap(True)
         left.addWidget(t)
         left.addWidget(d)
         head.addLayout(left, 1)
@@ -782,6 +802,8 @@ class SettingsPanel(QWidget):
             self.tog_game_guard.setChecked(bool(cfg.get("game_guard", {}).get("enabled", True)))
             self.tog_sound.setChecked(bool(cfg.get("audio", {}).get("sound_Cue", True)))
             self.tog_autostart.setChecked(is_autostart_enabled())
+            action = cfg.get("ui", {}).get("close_action", "tray")
+            self.close_action.setCurrentIndex(max(0, self.close_action.findData(action)))
         finally:
             self._loading_ui = False
 
@@ -861,12 +883,20 @@ class SettingsPanel(QWidget):
         else:
             QMessageBox.warning(self, "提示", msg)
 
+    def _change_close_action(self, index: int) -> None:
+        if not self._loading_ui and index >= 0:
+            self.get_cfg().setdefault("ui", {})["close_action"] = self.close_action.itemData(index)
+            self.save_cfg()
+
     def _on_toggle_autostart(self, checked: bool) -> None:
         if getattr(self, "_loading_ui", False):
             return
         try:
             set_autostart_enabled(checked, self.project_dir)
         except Exception as exc:
+            self.tog_autostart.blockSignals(True)
+            self.tog_autostart.setChecked(is_autostart_enabled())
+            self.tog_autostart.blockSignals(False)
             QMessageBox.warning(self, "开机自启设置失败", str(exc))
 
     def load_llm_data(self) -> None:

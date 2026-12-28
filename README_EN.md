@@ -50,10 +50,14 @@
 - **Upgrade-safe user data**: configs, custom hotwords, and meeting archives live separately in `%LOCALAPPDATA%\SUNSEE` (Windows) or `~/Library/Application Support/SUNSEE` (macOS, existing installations retain VOX-ShengXi).
 - **Hot-plug mic self-healing & UAC fallback**: auto-reconnects microphones after unplug/sleep, and copies text to clipboard if the focused window runs elevated.
 
+## Background dictation
+
+Hold the shortcut in a text field whenever SUNSEE is running. Choose silent login startup on first launch or in Settings. Closing the window hides it to the tray by default. Click the tray icon to reopen, or quit from its menu. On Windows, extract to a stable folder and run the new version once after exiting the old one to refresh an existing login entry.
+
 ## Verify SHA-256 (Windows PowerShell)
 
 ```powershell
-Get-FileHash .\SUNSEE-3.0.1-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\SUNSEE-3.0.2-Windows-x64.zip -Algorithm SHA256
 ```
 
 ## Run from source

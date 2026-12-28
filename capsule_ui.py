@@ -45,6 +45,7 @@ class BreathingCapsuleOverlay(QWidget):
         get_cfg: Callable[[], dict] | None = None,
         on_open_home: Callable[[], None] | None = None,
         on_quit_app: Callable[[], None] | None = None,
+        on_close: Callable[[], None] | None = None,
     ):
         super().__init__(
             None,
@@ -106,7 +107,7 @@ class BreathingCapsuleOverlay(QWidget):
         self.btn_close.setToolTip("关闭或退出")
         self.btn_close.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_close.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.btn_close.clicked.connect(self._on_close_clicked)
+        self.btn_close.clicked.connect(on_close or self._on_close_clicked)
         self.btn_close.setVisible(False)
 
         self._anim_timer = QTimer(self)

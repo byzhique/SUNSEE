@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QSizePolicy,
-    QStackedWidget,
+    QStackedWidget, QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -179,6 +179,57 @@ class _TitleBar(QFrame):
         super().mouseReleaseEvent(event)
 
 
+class _ResizeGrip(QWidget):
+    """A drag target in the border of the frameless workspace."""
+    def __init__(self, window, side):
+        super().__init__(window)
+        self.side = side
+        self.origin = None
+        self.setCursor(Qt.SizeFDiagCursor if side in ('nw','se') else
+                       Qt.SizeBDiagCursor if side in ('sw','ne') else
+                       Qt.SizeHorCursor if side in ('w','e') else Qt.SizeVerCursor)
+        self.hide()
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.LeftButton:
+            return
+        w = self.window()
+        if w._anim:
+            w._anim.stop()
+        self.origin = event.globalPosition().toPoint()
+        self.start = w.geometry()
+        self.area = w._work_area()
+        self.minimum = QSize(610,385).boundedTo(self.area.size())
+
+    def mouseMoveEvent(self, event):
+        if self.origin is None or not event.buttons() & Qt.LeftButton:
+            return
+        w = self.window()
+        delta = event.globalPosition().toPoint() - self.origin
+        r, a = QRect(self.start), self.area
+        mw, mh = self.minimum.width(), self.minimum.height()
+        if 'w' in self.side:
+            r.setLeft(max(a.left(), min(r.right()-mw+1, r.left()+delta.x())))
+        if 'e' in self.side:
+            r.setRight(min(a.right(), max(r.left()+mw-1, r.right()+delta.x())))
+        if 'n' in self.side:
+            r.setTop(max(a.top(), min(r.bottom()-mh+1, r.top()+delta.y())))
+        if 's' in self.side:
+            r.setBottom(min(a.bottom(), max(r.top()+mh-1, r.bottom()+delta.y())))
+        w.setGeometry(w._clamp_to_screen(r))
+        w._preferred_sizes[w.stack.currentIndex()] = w.size()
+
+    def mouseReleaseEvent(self, event):
+        self.origin = None
+
+
+class _Workspace(QScrollArea):
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if isinstance(self.widget(), MeetingPanel):
+            self.widget().fit_viewport(self.viewport().width())
+
+
 class SunseeAppWindow(QWidget):
     """Unified Frameless Rounded Single-Stage Window (Home <-> Meeting <-> Settings)."""
 
@@ -209,6 +260,7 @@ class SunseeAppWindow(QWidget):
         on_quit_app: Callable[[], None],
         switch_mic_cb: Callable[[str], str] | None = None,
         relaunch_admin_cb: Callable[[], None] | None = None,
+        notify_tray: Callable[[str, str], None] | None = None,
     ):
         super().__init__(
             None,
@@ -225,6 +277,7 @@ class SunseeAppWindow(QWidget):
         self.on_activate_dictation_capsule = on_activate_dictation_capsule
         self.on_palette_changed = on_palette_changed
         self.on_quit_app = on_quit_app
+        self.notify_tray = notify_tray
 
         self._prev_view = self.VIEW_HOME
         self._current_palette_name = ""
@@ -280,8 +333,13 @@ class SunseeAppWindow(QWidget):
         )
 
         self.stack.addWidget(self.home_page)       # 0
-        self.stack.addWidget(self.meeting_panel)   # 1
-        self.stack.addWidget(self.settings_panel)  # 2
+        for panel in (self.meeting_panel, self.settings_panel):
+            view = _Workspace()
+            view.setFrameShape(QFrame.Shape.NoFrame)
+            view.setWidgetResizable(True)
+            view.setStyleSheet('QScrollArea {background: transparent;} QScrollBar:horizontal {height: 12px;}')
+            view.setWidget(panel)
+            self.stack.addWidget(view)
         card_lay.addWidget(self.stack, 1)
 
         # Auto theme watcher (60s check for OS change or 07:00/19:00 schedule)
@@ -290,6 +348,8 @@ class SunseeAppWindow(QWidget):
         self._theme_timer.timeout.connect(self._check_auto_theme)
         self._theme_timer.start()
 
+        self._preferred_sizes = {}
+        self._grips = [_ResizeGrip(self, side) for side in ('n','s','e','w','nw','ne','sw','se')]
         # Set initial compact Home size
         self._sync_stack_size_policies(self.VIEW_HOME)
         init_sz = self._window_size_for(self.VIEW_HOME)
@@ -298,7 +358,23 @@ class SunseeAppWindow(QWidget):
         self._sync_topbar_for_view(self.VIEW_HOME)
         self.refresh_home_data()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if not hasattr(self, '_grips'):
+            return
+        w,h = self.width(),self.height()
+        m,k = self.SHADOW_MARGIN+1,19
+        for grip in self._grips:
+            side = grip.side
+            b = k if len(side)==2 else m
+            x = w-b if 'e' in side else 0 if 'w' in side else k
+            y = h-b if 's' in side else 0 if 'n' in side else k
+            grip.setGeometry(x,y,b if x != k else w-2*k,b if y != k else h-2*k)
+            grip.raise_()
+
     def _window_size_for(self, view_idx: int) -> QSize:
+        if view_idx in self._preferred_sizes:
+            return self._preferred_sizes[view_idx]
         base = self.STAGE_SIZES[view_idx]
         pad = self.SHADOW_MARGIN * 2
         return QSize(base.width() + pad, base.height() + pad)
@@ -315,7 +391,7 @@ class SunseeAppWindow(QWidget):
 
         self.tile_dictate = _ActionTile(
             icon_kind="sparkle",
-            title="语音输入",
+            title="隐藏到托盘",
             subtitle="语音输入已就绪\n按住热键在任意软件说话",
             on_click=self._on_click_dictation,
         )
@@ -362,8 +438,7 @@ class SunseeAppWindow(QWidget):
         self.lbl_home_status.setText(f"{mic}  ·  {ai_txt}")
 
     def _on_click_dictation(self) -> None:
-        self.hide()
-        self.on_activate_dictation_capsule()
+        self._hide_to_tray()
 
     def _sync_topbar_for_view(self, view_idx: int) -> None:
         is_home = view_idx == self.VIEW_HOME
@@ -416,13 +491,14 @@ class SunseeAppWindow(QWidget):
         self._sync_stack_size_policies(view_idx)
         self.stack.setCurrentIndex(view_idx)
 
+        for grip in self._grips:
+            grip.setVisible(view_idx != self.VIEW_HOME)
+        if self._anim is not None:
+            self._anim.stop()
         target_sz = self._window_size_for(view_idx)
         if not animate or not self.isVisible():
             self._resize_around_center(target_sz)
             return
-
-        if self._anim is not None:
-            self._anim.stop()
 
         start_rect = self.geometry()
         center = start_rect.center()
@@ -439,27 +515,23 @@ class SunseeAppWindow(QWidget):
         self._anim = anim
         anim.start()
 
-    def _clamp_to_screen(self, rect: QRect) -> QRect:
-        screen = QApplication.primaryScreen()
-        if not screen:
-            return rect
-        avail = screen.availableGeometry()
-        x = max(avail.left(), min(rect.x(), avail.right() - rect.width()))
-        y = max(avail.top(), min(rect.y(), avail.bottom() - rect.height()))
-        return QRect(x, y, rect.width(), rect.height())
+    def _work_area(self):
+        screen = QApplication.screenAt(self.geometry().center()) if self._centered_once else None
+        return (screen or self.screen() or QApplication.primaryScreen()).availableGeometry()
 
-    def _resize_around_center(self, target_sz: QSize) -> None:
-        screen = QApplication.primaryScreen()
-        if not self._centered_once and screen is not None:
-            avail = screen.availableGeometry()
-            r = QRect(0, 0, target_sz.width(), target_sz.height())
-            r.moveCenter(avail.center())
-            self.setGeometry(r)
-            self._centered_once = True
-            return
-        r = QRect(0, 0, target_sz.width(), target_sz.height())
-        r.moveCenter(self.geometry().center())
+    def _clamp_to_screen(self, rect):
+        area = self._work_area()
+        r = QRect(rect)
+        r.setSize(r.size().boundedTo(area.size()))
+        r.moveLeft(max(area.left(), min(r.x(), area.right()+1-r.width())))
+        r.moveTop(max(area.top(), min(r.y(), area.bottom()+1-r.height())))
+        return r
+
+    def _resize_around_center(self, target_sz):
+        r = QRect(QPoint(), target_sz)
+        r.moveCenter(self.geometry().center() if self._centered_once else self._work_area().center())
         self.setGeometry(self._clamp_to_screen(r))
+        self._centered_once = True
 
     def show_view(self, view_idx: int = VIEW_HOME, settings_tab: int = 0) -> None:
         self.apply_theme_mode(save=False)
@@ -505,15 +577,30 @@ class SunseeAppWindow(QWidget):
                 self.apply_theme_mode(mode=mode, save=False)
 
     def _on_close_clicked(self) -> None:
-        pal = get_palette(str(self.get_cfg().get("ui", {}).get("theme_mode", "time")))
-        dlg = CloseChoiceDialog(pal, self)
-        dlg.exec()
-        if dlg.choice == "tray":
-            self.hide()
-        elif dlg.choice == "quit":
+        action = self.get_cfg().get("ui", {}).get("close_action", "tray")
+        if action == "ask":
+            pal = get_palette(str(self.get_cfg().get("ui", {}).get("theme_mode", "time")))
+            dlg = CloseChoiceDialog(pal, self)
+            dlg.exec()
+            action = dlg.choice
+            if action not in ("tray", "quit"):
+                return
+        if action == "tray":
+            self._hide_to_tray()
+        elif action == "quit":
             self.hide()
             self.on_quit_app()
 
+    def _hide_to_tray(self) -> None:
+        self.hide()
+        cfg = self.get_cfg()
+        ui = cfg.setdefault("ui", {})
+        if self.notify_tray and not ui.get("tray_hint_seen"):
+            key = describe_trigger_spec(cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
+            self.notify_tray("SUNSEE 已在后台待命", f"在输入框按住{key}说话。点击托盘图标可重新打开。")
+            ui["tray_hint_seen"] = True
+            self.save_cfg()
+
     def closeEvent(self, event) -> None:
         event.ignore()
-        self.hide()
+        self._on_close_clicked()
