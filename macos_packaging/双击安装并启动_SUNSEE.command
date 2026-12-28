@@ -12,7 +12,7 @@ VENV_DIR="$APP_SUPPORT/.venv"
 APP_BUNDLE="/Applications/SUNSEE.app"
 
 echo "============================================================"
-echo "  SUNSEE · 声息 (v3.0.2 macOS) —— 一键部署到「应用程序」并启动"
+echo "  SUNSEE · 声息 (v4.0.0 macOS) —— 一键部署到「应用程序」并启动"
 echo "  离线语音转写 · 智能改写与纪要请自备密钥或接入本地模型"
 echo "============================================================"
 echo ""
@@ -92,9 +92,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.sunsee.voice</string>
     <key>CFBundleVersion</key>
-    <string>3.0.2</string>
+    <string>4.0.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>3.0.2</string>
+    <string>4.0.0</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
