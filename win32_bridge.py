@@ -1,4 +1,4 @@
-"""Win32 low-level integration for VOX-声息:
+"""Win32 low-level integration for SUNSEE · 声息:
 1. Active foreground process detection & Game Guard
 2. Pure Unicode text injection via SendInput (KEYEVENTF_UNICODE) — 100% zero clipboard pollution!
 3. Clipboard transaction snapshot & restore (used only for Mode 3: grabbing selected text to rewrite)

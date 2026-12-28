@@ -1,4 +1,4 @@
-"""SUNSEE v3.0 Pure Settings Panel (embedded inside Frameless Single-Stage Shell).
+"""SUNSEE v3.0.1 Pure Settings Panel (embedded inside Frameless Single-Stage Shell).
 - Zero duplicate brand header, zero redundant 试音沙盒, zero mixed-in Meeting tab!
 - 4 pure settings categories:
   1. 通用与外观 (4-mode appearance, click-to-bind keycap, punctuation habit, AI logic toggle, quiet toggles)
@@ -45,6 +45,7 @@ import yaml
 
 from asr_engine import AudioCaptureManager
 from platform_bridge import (
+    DEFAULT_TRIGGER_KEY,
     IS_MAC,
     IS_WIN,
     create_desktop_shortcut,
@@ -281,7 +282,7 @@ class SettingsPanel(QWidget):
         status_row.addWidget(status_txt, 1)
         sb_lay.addLayout(status_row)
 
-        ver_lbl = QLabel("  SUNSEE v3.0")
+        ver_lbl = QLabel("  SUNSEE v3.0.1")
         ver_lbl.setProperty("class", "SidebarVer")
         ver_lbl.setContentsMargins(6, 2, 6, 0)
         sb_lay.addWidget(ver_lbl)
@@ -769,7 +770,7 @@ class SettingsPanel(QWidget):
 
             self._populate_mic_choices()
 
-            cur_hk = str(cfg.get("hotkey", {}).get("trigger_key", "mbutton"))
+            cur_hk = str(cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
             self._update_keybind_button_label(cur_hk, recording=False)
 
             punc = str(cfg.get("mode", {}).get("punctuation_style", "standard"))
@@ -797,16 +798,16 @@ class SettingsPanel(QWidget):
 
     def _reset_default_hotkey(self) -> None:
         cfg = self.get_cfg()
-        cfg.setdefault("hotkey", {})["trigger_key"] = "mbutton"
+        cfg.setdefault("hotkey", {})["trigger_key"] = DEFAULT_TRIGGER_KEY
         self.save_cfg()
-        self._update_keybind_button_label("mbutton", recording=False)
+        self._update_keybind_button_label(DEFAULT_TRIGGER_KEY, recording=False)
 
     def _on_key_captured_ui(self, spec: object) -> None:
         cfg = self.get_cfg()
         if spec:
             cfg.setdefault("hotkey", {})["trigger_key"] = str(spec)
             self.save_cfg()
-        cur_hk = str(cfg.get("hotkey", {}).get("trigger_key", "mbutton"))
+        cur_hk = str(cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
         self._update_keybind_button_label(cur_hk, recording=False)
 
     def _save_overview_settings(self) -> None:

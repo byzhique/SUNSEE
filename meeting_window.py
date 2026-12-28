@@ -222,6 +222,8 @@ class MeetingPanel(QWidget):
         outer.addLayout(right, 1)
 
         if self.meeting is not None:
+            self.meeting.save_failed.connect(self._on_save_failed)
+            self.meeting.loopback_failed.connect(self._on_loopback_failed)
             self.meeting.chunk_added.connect(self._on_chunk)
             self.meeting.state_changed.connect(self._on_state)
             self.meeting.elapsed_updated.connect(self._on_elapsed)
@@ -303,6 +305,13 @@ class MeetingPanel(QWidget):
         self._render_transcript_html()
         self._render_minutes_html()
         self.lbl_timer.setText("● 待机 00:00")
+
+    def _on_save_failed(self) -> None:
+        QMessageBox.warning(self, "存档失败", "无法保存会议，请检查磁盘空间和写入权限，并在关闭前导出记录。")
+
+    def _on_loopback_failed(self) -> None:
+        self.tog_loopback.setChecked(False)
+        QMessageBox.warning(self, "录电脑声音失败", "当前仅录制麦克风，请检查系统音频设备。")
 
     def _on_toggle_loopback(self, checked: bool) -> None:
         if self.meeting is not None:
@@ -464,6 +473,7 @@ class MeetingPanel(QWidget):
 
     def _on_state(self, st: str) -> None:
         is_idle = st == "idle"
+        self.lst_archives.setEnabled(is_idle)
         self.btn_new_session.setEnabled(is_idle)
         self.btn_del_archive.setEnabled(is_idle)
         if st == "recording":
@@ -478,6 +488,9 @@ class MeetingPanel(QWidget):
             self.btn_pause.setEnabled(False)
             self.btn_stop.setEnabled(True)
         elif st == "summarizing":
+            self.btn_start.setEnabled(False)
+            self.btn_pause.setEnabled(False)
+            self.btn_stop.setEnabled(False)
             self.btn_regen.setEnabled(False)
             self.lbl_timer.setText("● 提炼纪要中…")
         else:

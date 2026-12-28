@@ -24,7 +24,7 @@
 ## 两个核心功能
 
 ### 1. 任意软件按住说话，松手秒上屏
-- 点进微信、文档、邮件或任意输入框，**按住鼠标滚轮中键**（可在设置改成任意键或鼠标侧键）直接开口说话，松手文字直接输入到光标处。
+- 点进微信、文档、邮件或任意输入框，按住 **右 Option（⌥，macOS）或鼠标中键（Windows）**（可在设置改成任意键或鼠标侧键）直接开口说话，松手文字直接输入到光标处。
 - 说话时光标上方会浮出轻量毛玻璃微条：**不抢窗口焦点、不污染剪贴板**。
 - **默认纯本地离线转写**（基于 SenseVoice-Small int8，CPU 运行、**0 显存占用**）。
 - **可选 AI 整理**：接入自己的云端 API（DeepSeek / 通义千问 / 智谱 / 硅基流动 / Gemini / OpenAI）或本地 Ollama，自动剔除口水词、折叠中途改口，并支持**标准标点**与**空格隔开**两种习惯：
@@ -46,30 +46,68 @@
    - **Windows**：前往 [Releases](https://github.com/byzhique/SUNSEE/releases) 下载免安装 `.zip`，解压后双击 `SUNSEE.exe` 即可使用（可在「设置 → 通用与外观」一键发送桌面快捷方式）。
    - **macOS**：下载内测 `.zip`，双击包内安装脚本自动部署至「应用程序」，并按系统提示授予「麦克风」与「辅助功能」权限。
 2. **开始说话**
-   - 先点进任意输入框，按住 **鼠标中键** 说话，松开自动上屏。
+   - 先点进任意输入框，MacBook 上按住空格键右侧的 **Option（⌥）**，Windows 上按住 **鼠标中键** 说话，松开自动上屏。
 3. **按需接入 AI 密钥**
    - 默认离线免费转文字；如需 AI 去废话改顺逻辑与生成会议纪要，打开右上角 `⚙ 设置 → AI 改写大脑` 填入你自己的 API Key 即可。
 
 ## 隐私与数据安全
 
 - **不内置任何开发者或赞助密钥**，未填写个人 Key 时软件绝不发起任何联网请求。
-- **程序与数据分离**：个人密钥、专属热词库与历史会议存档均独立保存在你的本机系统目录（Windows: `%LOCALAPPDATA%\SUNSEE`；macOS: `~/Library/Application Support/VOX-ShengXi`），后续升级新版本直接替换程序文件夹，配置与记录永不丢失。
+- **程序与数据分离**：个人密钥、专属热词库与历史会议存档均独立保存在你的本机系统目录（Windows: `%LOCALAPPDATA%\SUNSEE`；macOS: `~/Library/Application Support/SUNSEE`，旧版沿用 VOX-ShengXi），后续升级新版本直接替换程序文件夹，配置与记录永不丢失。
 - **防掉线与高权限兼容**：支持手动选择麦克风及拔插/睡眠唤醒自动重连；遇到管理员权限窗口时自动将识别文字复制进剪贴板兜底，并支持一键提权重启。
 
 ## 校验下载文件（Windows PowerShell）
 
 ```powershell
-Get-FileHash .\SUNSEE-声息_3.0_微软系统免安装版.zip -Algorithm SHA256
+Get-FileHash .\SUNSEE-3.0.1-Windows-x64.zip -Algorithm SHA256
 ```
 
 将输出的哈希值与 Release 页面 `SHA256SUMS.txt` 中的对应行比对一致即可。
 
 ## 从源码运行与测试
 
-```bash
-python -m unittest tests/test_voice_ui.py
+安装 64 位 Python 3.12，在仓库根目录执行对应平台的命令。Windows 源码模式会把设置写回项目内的 config.yaml，提交前请检查个人密钥。
+
+Windows PowerShell
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+~~~
+
+macOS Terminal
+
+~~~bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+~~~
+
+在项目根目录创建 models 文件夹，将 [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2) 压缩包解压到其中，再把 [Silero VAD](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) 放入同一目录。确认目录结构后运行测试和程序。
+
+~~~text
+models/
+  silero_vad.onnx
+  sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/
+    model.int8.onnx
+    tokens.txt
+~~~
+
+Windows PowerShell
+
+~~~powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+.\.venv\Scripts\python.exe main.py
+~~~
+
+macOS Terminal
+
+~~~bash
+python -m unittest discover -s tests
 python main.py
-```
+~~~
+
+Windows 通过 WASAPI 录电脑声音。macOS 需安装 BlackHole 2ch，在「音频 MIDI 设置」创建包含耳机或扬声器及 BlackHole 2ch 的多输出设备，将其设为系统输出。会议软件也需使用该输出。授权麦克风及辅助功能，重启 SUNSEE，选用实体麦克风并开启「录电脑声音」。先用一段已知音频确认「对方」转写正常。
 
 ## 开源协议
 

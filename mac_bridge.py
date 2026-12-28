@@ -1,4 +1,4 @@
-"""macOS Native Quartz / Cocoa Low-Level Integration for VOX-声息 (mac_bridge.py):
+"""macOS Native Quartz / Cocoa Low-Level Integration for SUNSEE · 声息 (mac_bridge.py):
 1. Foreground app & window detection via NSWorkspace (WeChat, Pages, Mail, Cursor, etc.)
 2. Pure Unicode text injection via Quartz CGEventKeyboardSetUnicodeString — 100% zero clipboard pollution!
 3. Non-destructive selected-text capture via NSPasteboard snapshot + Cmd+C + restore (Mode 3 rewrite)
@@ -110,7 +110,7 @@ def open_macos_accessibility_settings() -> None:
 
 
 def parse_trigger_spec(spec: str) -> int:
-    s = str(spec or "mbutton").strip().lower()
+    s = str(spec or "rmenu").strip().lower()
     if s in MAC_VK_MAPPING:
         return MAC_VK_MAPPING[s]
     if s.startswith("macvk:"):
@@ -118,8 +118,8 @@ def parse_trigger_spec(spec: str) -> int:
         try:
             return int(raw, 16) if raw.startswith("0x") else int(raw)
         except ValueError:
-            return 0x1002
-    return 0x1002
+            return MAC_VK_MAPPING["rmenu"]
+    return MAC_VK_MAPPING["rmenu"]
 
 
 def format_trigger_spec(vk_code: int) -> str:

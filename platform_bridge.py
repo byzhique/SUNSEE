@@ -13,6 +13,7 @@ import sys
 
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform == "win32"
+DEFAULT_TRIGGER_KEY = "rmenu" if IS_MAC else "mbutton"
 
 if IS_MAC:
     from mac_bridge import (
@@ -73,15 +74,17 @@ def get_bundle_resource_dir() -> Path:
 
 
 def get_user_data_dir() -> Path:
-    """Directory for mutable user configs (config.yaml, hotwords.yaml, meetings/, vox.log).
+    """Directory for mutable user configs (config.yaml, hotwords.yaml, meetings/, sunsee.log).
     - Source / dev mode (or portable.flag / --offline-check): stays right in the project folder so developer data is untouched.
     - Frozen Windows release (SUNSEE.exe): isolated in %LOCALAPPDATA%\\SUNSEE so unzipping a new version NEVER overwrites
       the user's API Key, hotwords, or meeting archives!
-    - macOS: ~/Library/Application Support/VOX-ShengXi (preserves codesign & upgrade safety).
+    - macOS: ~/Library/Application Support/SUNSEE (existing VOX-ShengXi installations keep their data directory).
     """
     bundle_dir = get_bundle_resource_dir()
     if IS_MAC:
-        app_sup = Path.home() / "Library" / "Application Support" / "VOX-ShengXi"
+        support = Path.home() / "Library" / "Application Support"
+        legacy = support / "VOX-ShengXi"
+        app_sup = legacy if legacy.is_dir() else support / "SUNSEE"
         app_sup.mkdir(parents=True, exist_ok=True)
         for fname in ("config.yaml", "hotwords.yaml"):
             dst = app_sup / fname

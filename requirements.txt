@@ -1,0 +1,12 @@
+sherpa-onnx
+sounddevice
+numpy
+PyYAML
+httpx
+PySide6
+pyperclip
+psutil
+PyAudioWPatch; sys_platform == "win32"
+pyobjc-framework-Cocoa; sys_platform == "darwin"
+pyobjc-framework-Quartz; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices; sys_platform == "darwin"

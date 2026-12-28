@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from dashboard_ui import SettingsPanel, preset_for_url
 from meeting_window import MeetingPanel
-from platform_bridge import describe_trigger_spec, get_bundle_resource_dir
+from platform_bridge import DEFAULT_TRIGGER_KEY, describe_trigger_spec, get_bundle_resource_dir
 from theme import (
     CloseChoiceDialog,
     build_dashboard_qss,
@@ -347,7 +347,7 @@ class SunseeAppWindow(QWidget):
 
     def refresh_home_data(self) -> None:
         cfg = self.get_cfg()
-        hk = describe_trigger_spec(str(cfg.get("hotkey", {}).get("trigger_key", "mbutton")))
+        hk = describe_trigger_spec(str(cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY)))
         short_hk = hk.split("（")[0].split("(")[0].strip()
         self.tile_dictate.set_subtitle(f"语音输入已就绪\n按住 {short_hk} 说话即上屏")
         self.tile_meeting.set_subtitle("气口智能断句 · 电脑内录\n结束自动生成纪要并归档")

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
+import tempfile
 import logging
 from pathlib import Path
 import sys
@@ -20,7 +22,8 @@ from typing import Callable
 
 import httpx
 import numpy as np
-from PySide6.QtCore import QObject, Signal
+import sounddevice as sd
+from PySide6.QtCore import QObject, Signal, Slot
 import sherpa_onnx
 
 from asr_engine import AudioCaptureManager, LocalSenseVoiceEngine
@@ -171,10 +174,40 @@ class _SystemLoopbackStream:
         self.device_name = ""
 
     @staticmethod
+    def _mac_device():
+        try:
+            for index, device in enumerate(sd.query_devices()):
+                if device["name"] == "BlackHole 2ch" and device["max_input_channels"] >= 2:
+                    return index, int(device["default_samplerate"])
+        except sd.PortAudioError:
+            return None
+        return None
+
+    @staticmethod
     def is_supported() -> bool:
+        if sys.platform == "darwin":
+            return _SystemLoopbackStream._mac_device() is not None
         return _pyaudio_wp is not None
 
     def start(self) -> bool:
+        if sys.platform == "darwin" and not self._running:
+            device = self._mac_device()
+            if device is None:
+                return False
+            index, rate = device
+
+            def capture(data, frames, timing, status):
+                self.on_samples_16k(_resample_to_16k(data.mean(axis=1), rate))
+
+            try:
+                self._stream = sd.InputStream(device=index, channels=2, dtype="float32",
+                                              samplerate=rate, blocksize=rate // 50, callback=capture)
+                self._stream.start()
+                self._running = True
+                return True
+            except (sd.PortAudioError, ValueError):
+                self.stop()
+                return False
         if _pyaudio_wp is None or self._running:
             return self._running
         try:
@@ -219,7 +252,8 @@ class _SystemLoopbackStream:
         self._running = False
         if self._stream is not None:
             try:
-                self._stream.stop_stream()
+                if self._pa is not None:
+                    self._stream.stop_stream()
                 self._stream.close()
             except Exception:
                 pass
@@ -232,7 +266,43 @@ class _SystemLoopbackStream:
             self._pa = None
 
 
+def _atomic_save(path: Path, payload: dict) -> None:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        temp = Path(handle.name)
+    try:
+        with temp.open("w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _summarize(text: str, request: Callable[[str, str], str]) -> str:
+    limit = 24000
+    while len(text) > limit:
+        notes = []
+        start = 0
+        while start < len(text):
+            end = min(start + limit, len(text))
+            if end < len(text):
+                boundary = text.rfind("\n", start + limit // 2, end)
+                if boundary >= 0:
+                    end = boundary + 1
+            notes.append(request("提炼本段会议记录，保留人名、数据、决策、改口、待办和期限，控制在2000字内。", text[start:end]))
+            start = end
+        merged = "\n\n".join(notes)
+        if len(merged) >= len(text):
+            raise ValueError("分段摘要过长，请更换模型重试")
+        text = merged
+    return request(MINUTES_SYSTEM_PROMPT, text)
+
+
 class MeetingRecorder(QObject):
+    _summary_finished = Signal(int, str, bool, str)
+    save_failed = Signal()
+    loopback_failed = Signal()
     chunk_added = Signal(str, str, str)   # (timestamp HH:MM:SS, speaker ""|"我"|"对方", text)
     state_changed = Signal(str)           # idle | recording | paused | summarizing
     elapsed_updated = Signal(int)         # seconds elapsed
@@ -248,6 +318,11 @@ class MeetingRecorder(QObject):
         get_cfg: Callable[[], dict],
     ):
         super().__init__()
+        self._summary_id = 0
+        self._summary_pending = False
+        self._summary_finished.connect(self._finish_summary)
+        self._saving = threading.RLock()
+        self._save_error = False
         self.base_dir = base_dir
         self.meetings_dir = base_dir / "meetings"
         self.meetings_dir.mkdir(parents=True, exist_ok=True)
@@ -288,9 +363,14 @@ class MeetingRecorder(QObject):
         self._loopback_enabled = bool(enabled) and _SystemLoopbackStream.is_supported()
         if self._state == "recording":
             if self._loopback_enabled:
-                self._loopback.start()
+                self._start_loopback()
             else:
                 self._loopback.stop()
+
+    def _start_loopback(self) -> None:
+        if not self._loopback.start():
+            self._loopback_enabled = False
+            self.loopback_failed.emit()
 
     def is_loopback_enabled(self) -> bool:
         return self._loopback_enabled
@@ -304,6 +384,8 @@ class MeetingRecorder(QObject):
         return self._interval_sec
 
     def get_state(self) -> str:
+        if self._summary_pending and self._state == "idle":
+            return "summarizing"
         return self._state
 
     def _on_mic_audio_block(self, mono: np.ndarray) -> None:
@@ -317,11 +399,13 @@ class MeetingRecorder(QObject):
                 self._sys_raw_q.append(mono_16k)
 
     def start(self, clear_previous: bool = False) -> None:
-        if self._state == "recording":
+        if self.get_state() in ("recording", "summarizing"):
             return
         if clear_previous or self._state == "idle" or not self.session_id:
+            self._summary_pending = False
+            self._summary_id += 1
             now = datetime.datetime.now()
-            self.session_id = now.strftime("%Y%m%d_%H%M%S")
+            self.session_id = now.strftime("%Y%m%d_%H%M%S_%f")
             self.started_at_str = now.strftime("%Y-%m-%d %H:%M")
             self.title = ""
             self.entries.clear()
@@ -338,7 +422,7 @@ class MeetingRecorder(QObject):
         self._stop_evt.clear()
         self.audio.set_meeting_sink(self._on_mic_audio_block)
         if self._loopback_enabled:
-            self._loopback.start()
+            self._start_loopback()
         self.state_changed.emit("recording")
 
         if self._worker_thread is None or not self._worker_thread.is_alive():
@@ -350,6 +434,7 @@ class MeetingRecorder(QObject):
             return
         self.audio.set_meeting_sink(None)
         self._loopback.stop()
+        self._join_worker()
         self._drain_queues(flush_all=True)
         self._state = "paused"
         self._persist_session()
@@ -364,19 +449,23 @@ class MeetingRecorder(QObject):
         if self._state == "idle":
             return
         was_recording = self._state == "recording"
-        self._stop_evt.set()
         self.audio.set_meeting_sink(None)
         self._loopback.stop()
+        self._join_worker()
         if was_recording:
             self._drain_queues(flush_all=True)
         self._state = "idle"
         self._persist_session()
-        self.state_changed.emit("idle")
+        self.state_changed.emit(self.get_state())
+
+    def _join_worker(self) -> None:
+        self._stop_evt.set()
+        if self._worker_thread:
+            self._worker_thread.join()
 
     def _run_loop(self) -> None:
         last_tick = time.monotonic()
-        while not self._stop_evt.is_set():
-            time.sleep(0.18)
+        while not self._stop_evt.wait(0.18):
             now = time.monotonic()
             if self._state == "recording":
                 self._elapsed_sec += now - last_tick
@@ -427,9 +516,13 @@ class MeetingRecorder(QObject):
                 self._persist_session()
                 self.chunk_added.emit(ts, speaker, cleaned)
         except Exception as exc:
-            logging.exception("Meeting segment ASR error: %s", exc)
+            logging.error("Meeting ASR failed: %s", type(exc).__name__)
 
     def _persist_session(self) -> None:
+        with self._saving:
+            self._save_archive()
+
+    def _save_archive(self) -> None:
         if not self.session_id or (not self.entries and not self.minutes_text.strip()):
             return
         try:
@@ -445,9 +538,13 @@ class MeetingRecorder(QObject):
                 "minutes": self.minutes_text,
             }
             out_file = self.meetings_dir / f"{self.session_id}.json"
-            out_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            _atomic_save(out_file, payload)
+            self._save_error = False
             self.archives_changed.emit()
         except Exception as exc:
+            if not self._save_error:
+                self._save_error = True
+                self.save_failed.emit()
             logging.warning("Failed saving meeting archive: %s", exc)
 
     def list_archives(self) -> list[dict]:
@@ -467,6 +564,8 @@ class MeetingRecorder(QObject):
         return items
 
     def load_archive(self, session_id: str) -> dict | None:
+        if self.get_state() != "idle":
+            return None
         p = self.meetings_dir / f"{session_id}.json"
         if not p.exists():
             return None
@@ -508,49 +607,72 @@ class MeetingRecorder(QObject):
             self.minutes_ready.emit(False, "当前还没有可用的转写内容，请先录制一段会议语音。")
             return
 
-        self.state_changed.emit("summarizing")
+        self._summary_id += 1
+        self._summary_pending = True
+        job = self._summary_id
+        session = self.session_id
+        if self._state == "idle":
+            self.state_changed.emit("summarizing")
+
+        try:
+            cfg = self.get_cfg()
+            llm = cfg.get("llm", {})
+            prov = str(llm.get("active_provider", "cloud")).lower()
+            sub = llm.get(prov, {})
+            base_url = str(sub.get("base_url", "")).rstrip("/")
+            api_key = str(sub.get("api_key", "")).strip()
+            model = str(sub.get("model", "")).strip()
+        except Exception:
+            self._finish_summary(job, session, False, "请检查 AI 服务配置。")
+            return
+
+        if prov != "local" and not api_key:
+            self._finish_summary(job, session, False, "转写已保留。生成纪要需在设置中填写自己的接口密钥，或选择本地模型。")
+            return
 
         def worker():
             try:
-                cfg = self.get_cfg()
-                llm = cfg.get("llm", {})
-                prov = str(llm.get("active_provider", "cloud")).lower()
-                sub = llm.get(prov, {})
-                base_url = str(sub.get("base_url", "")).rstrip("/")
-                api_key = str(sub.get("api_key", "")).strip()
-                model = str(sub.get("model", "")).strip()
-
-                if prov != "local" and not api_key:
-                    self.minutes_ready.emit(False, "转写已保留。生成纪要需在设置中填写自己的接口密钥，或选择本地模型。")
-                    return
-
                 headers = {"Content-Type": "application/json"}
                 if api_key:
                     headers["Authorization"] = f"Bearer {api_key}"
 
-                payload = {
-                    "model": model,
-                    "messages": [
-                        {"role": "system", "content": MINUTES_SYSTEM_PROMPT},
-                        {"role": "user", "content": transcript[:24000]},
-                    ],
-                    "temperature": 0.2,
-                }
                 with httpx.Client(timeout=45.0, trust_env=(prov != "local")) as client:
-                    r = client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
-                    r.raise_for_status()
-                    out = r.json()["choices"][0]["message"]["content"].strip()
+                    def request(prompt: str, text: str) -> str:
+                        payload = {
+                            "model": model,
+                            "messages": [
+                                {"role": "system", "content": prompt},
+                                {"role": "user", "content": text},
+                            ],
+                            "temperature": 0.2,
+                        }
+                        response = client.post(f"{base_url}/chat/completions", json=payload, headers=headers)
+                        response.raise_for_status()
+                        result = response.json()["choices"][0]["message"]["content"].strip()
+                        if not result or response.json()["choices"][0].get("finish_reason") == "length":
+                            raise ValueError("模型返回的纪要为空或不完整")
+                        return result
 
-
-                self.minutes_text = out
-                self._persist_session()
-                self.minutes_ready.emit(True, out)
+                    out = _summarize(transcript, request)
+                self._summary_finished.emit(job, session, True, out)
             except Exception as exc:
-                self.minutes_ready.emit(False, f"生成纪要失败：{exc}")
-            finally:
-                self.state_changed.emit(self._state)
+                self._summary_finished.emit(job, session, False, f"生成纪要失败：{exc}")
 
         threading.Thread(target=worker, daemon=True).start()
+
+    @Slot(int, str, bool, str)
+    def _finish_summary(self, job: int, session: str, ok: bool, result: str) -> None:
+        if job != self._summary_id:
+            return
+        self._summary_pending = False
+        if session != self.session_id:
+            self.state_changed.emit(self._state)
+            return
+        if ok:
+            self.minutes_text = result
+            self._persist_session()
+        self.state_changed.emit(self._state)
+        self.minutes_ready.emit(ok, result)
 
     def export_to_file(self, path: Path) -> None:
         dt_str = self.started_at_str or datetime.datetime.now().strftime("%Y-%m-%d %H:%M")

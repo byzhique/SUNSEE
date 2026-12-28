@@ -13,7 +13,7 @@ from PySide6.QtGui import QFontMetrics, QLinearGradient, QAction, QColor, QFont,
 from PySide6.QtWidgets import QApplication, QMenu, QPushButton, QSystemTrayIcon, QWidget
 import pyperclip
 
-from platform_bridge import IS_MAC, IS_WIN, describe_trigger_spec, get_bundle_resource_dir, open_file_in_os
+from platform_bridge import DEFAULT_TRIGGER_KEY, IS_MAC, IS_WIN, describe_trigger_spec, get_bundle_resource_dir, open_file_in_os
 from theme import CloseChoiceDialog, DARK_PALETTE, draw_sunsee_mark, load_sunsee_icon
 
 GWL_EXSTYLE = -20
@@ -25,7 +25,7 @@ WS_EX_TOPMOST = 0x00000008
 user32 = ctypes.WinDLL("user32", use_last_error=True) if IS_WIN else None
 
 
-def make_vox_icon(base_dir: Path | None = None) -> QIcon:
+def make_sunsee_icon(base_dir: Path | None = None) -> QIcon:
     if base_dir is not None:
         return load_sunsee_icon(base_dir)
     return load_sunsee_icon(get_bundle_resource_dir())
@@ -320,7 +320,7 @@ class BreathingCapsuleOverlay(QWidget):
         self.update()
 
     def _standby_hint_text(self) -> str:
-        spec = str(self.get_cfg().get("hotkey", {}).get("trigger_key", "mbutton"))
+        spec = str(self.get_cfg().get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
         desc = describe_trigger_spec(spec)
         short = desc.split("（")[0].split("(")[0].strip()
         return '鼠标中键（滚轮按下）' if short=='鼠标中键' else short
@@ -484,7 +484,7 @@ class BreathingCapsuleOverlay(QWidget):
         p.end()
 
 
-class VoxTrayController:
+class SunseeTrayController:
     """System tray menu for SUNSEE."""
 
     def __init__(
@@ -514,7 +514,7 @@ class VoxTrayController:
         self.on_theme_changed = on_theme_changed
 
         self.history: deque[str] = deque(maxlen=30)
-        self.icon = make_vox_icon(get_bundle_resource_dir())
+        self.icon = make_sunsee_icon(get_bundle_resource_dir())
         self.tray = QSystemTrayIcon(self.icon, self.app)
         self.tray.setToolTip("SUNSEE · 声息")
         self.tray.activated.connect(self._on_tray_activated)
@@ -610,7 +610,7 @@ class VoxTrayController:
             punc_menu.addAction(act)
 
         hk_menu = self.menu.addMenu("触发热键")
-        cur_hk = cfg.get("hotkey", {}).get("trigger_key", "mbutton")
+        cur_hk = cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY)
         hk_choices = (
             [
                 ("rmenu", "右 Option 键 (Right ⌥)"),

@@ -1,4 +1,4 @@
-"""SUNSEE v3.0 — Main Application Entrypoint.
+"""SUNSEE v3.0.1 — Main Application Entrypoint.
 - Unified Single-Stage Frameless App Shell (Home <-> Meeting <-> Settings in one rounded window).
 - Unified Dynamic Capsule Overlay (Standby hint + Live speech waveform + AI thinking in ONE pill).
 - Closed-Loop Meeting Engine (Silero VAD breath segmentation + WASAPI System Loopback + Local Archive).
@@ -19,10 +19,11 @@ import pyperclip
 
 from app_shell import SunseeAppWindow
 from asr_engine import AudioCaptureManager, LocalSenseVoiceEngine
-from capsule_ui import BreathingCapsuleOverlay, UiSignals, VoxTrayController
+from capsule_ui import BreathingCapsuleOverlay, UiSignals, SunseeTrayController
 from llm_refiner import TextRefiner
 from meeting_recorder import MeetingRecorder
 from platform_bridge import (
+    DEFAULT_TRIGGER_KEY,
     GlobalHotkeyListener,
     IS_WIN,
     describe_trigger_spec,
@@ -42,7 +43,7 @@ BASE_DIR = get_user_data_dir()
 CONFIG_PATH = BASE_DIR / "config.yaml"
 HOTWORDS_PATH = BASE_DIR / "hotwords.yaml"
 MODELS_DIR = BUNDLE_DIR / "models"
-LOG_PATH = BASE_DIR / "vox.log"
+LOG_PATH = BASE_DIR / "sunsee.log"
 
 logging.basicConfig(
     filename=str(LOG_PATH),
@@ -52,7 +53,7 @@ logging.basicConfig(
 )
 
 
-class VoxFlowApp:
+class SunseeApp:
     def __init__(self, qt_app: QApplication):
         self.qt_app = qt_app
         self.cfg = self._load_config()
@@ -101,7 +102,7 @@ class VoxFlowApp:
         self._selected_context = ""
         self._busy_lock = threading.Lock()
 
-        self.tray = VoxTrayController(
+        self.tray = SunseeTrayController(
             app=self.qt_app,
             project_dir=BASE_DIR,
             get_cfg=self.get_config,
@@ -117,7 +118,7 @@ class VoxFlowApp:
         self.signals.toast_requested.connect(self.tray.notify)
 
         self.hotkey = GlobalHotkeyListener(
-            get_trigger_key=lambda: str(self.get_config().get("hotkey", {}).get("trigger_key", "mbutton")),
+            get_trigger_key=lambda: str(self.get_config().get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY)),
             is_allowed_cb=self._is_hotkey_allowed,
             on_press_cb=self._on_press,
             on_release_cb=self._on_release,
@@ -146,7 +147,7 @@ class VoxFlowApp:
         self._ipc_timer.setInterval(350)
         self._ipc_timer.timeout.connect(self._check_show_signal)
         self._ipc_timer.start()
-        logging.info("SUNSEE v3.0 ready. Trigger key=%s", self.cfg.get("hotkey", {}).get("trigger_key", "mbutton"))
+        logging.info("SUNSEE v3.0.1 ready. Trigger key=%s", self.cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
 
     def _load_config(self) -> dict:
         if not CONFIG_PATH.exists():
@@ -154,7 +155,7 @@ class VoxFlowApp:
         try:
             return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
         except Exception as exc:
-            logging.error("Failed loading config: %s", exc)
+            logging.error("Failed loading config: %s", type(exc).__name__)
             return {}
 
     def get_config(self) -> dict:
@@ -175,7 +176,7 @@ class VoxFlowApp:
             if hasattr(self, "capsule") and self.capsule.isVisible():
                 self.capsule.refresh_binding()
         except Exception as exc:
-            logging.error("Failed saving config: %s", exc)
+            logging.error("Failed saving config: %s", type(exc).__name__)
 
     def _is_hotkey_allowed(self) -> bool:
         cfg = self.get_config()
@@ -221,7 +222,7 @@ class VoxFlowApp:
         with self._busy_lock:
             try:
                 raw_text, asr_ms = self.asr.transcribe(samples, self.audio.sample_rate)
-                logging.info("ASR (%.1f ms, held %.0f ms): %s", asr_ms, held_ms, raw_text)
+                logging.info("ASR (%.1f ms, held %.0f ms)", asr_ms, held_ms)
 
                 if not raw_text:
                     self.signals.state_changed.emit("warn", "未检测到人声")
@@ -239,7 +240,7 @@ class VoxFlowApp:
                         spoken_seconds=spoken_sec,
                         punc_style=punc_style,
                     )
-                    logging.info("Smart rewrite [%s]: %s", note, final_text)
+                    logging.info("Smart rewrite finished")
                     if note == "fallback_no_key":
                         self.signals.toast_requested.emit(
                             "SUNSEE (已按原话热词直出)",
@@ -273,7 +274,7 @@ class VoxFlowApp:
                 else:
                     self.signals.state_changed.emit("idle", "")
             except Exception as exc:
-                logging.exception("Error processing utterance: %s", exc)
+                logging.error("Utterance failed: %s", type(exc).__name__)
                 self.signals.state_changed.emit("warn", "识别异常")
 
     def _on_audio_device_changed(self, new_name: str) -> None:
@@ -362,7 +363,7 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("SUNSEE")
 
-    controller = VoxFlowApp(app)
+    controller = SunseeApp(app)
     if "--silent" not in sys.argv:
         controller.open_home()
     return app.exec()

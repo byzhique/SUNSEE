@@ -1,4 +1,4 @@
-"""Dual-engine AI Polishing, Self-Correction Folding, and Hotword Pipeline for VOX-声息.
+"""Dual-engine AI Polishing, Self-Correction Folding, and Hotword Pipeline for SUNSEE · 声息.
 - Mode 1 (Direct): Fast regex hotword correction + filler cleanup (< 1ms)
 - Mode 2 (Smart Logic Rewrite): Folds mid-sentence self-corrections ("明天三点…不对四点去" -> "明天四点去"),
   structures scattered thoughts, adapts tone to active window (WeChat vs Mail/Word vs Coding IDE).
@@ -75,7 +75,7 @@ class TextRefiner:
     @classmethod
     def apply_punctuation_style(cls, text: str, punc_style: str = "standard", proc_name: str = "") -> str:
         """Convert clause/ending punctuation to spaces when user prefers space-separated typing without punctuation.
-        Protects decimal points (3.5, v1.3), time colons (15:30), and model hyphens (VOX-声息, CP3568-Z1).
+        Protects decimal points (3.5, v1.3), time colons (15:30), and model hyphens (SUNSEE · 声息, CP3568-Z1).
         """
         if not text:
             return ""
