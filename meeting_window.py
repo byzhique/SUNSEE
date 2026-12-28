@@ -53,14 +53,14 @@ class MeetingPanel(QWidget):
         outer.setSpacing(14)
 
         # ── Left Archive Drawer (Auto-saved local meetings) ──
-        arch = QFrame()
+        self.archive_panel = arch = QFrame()
         arch.setObjectName("ArchivePane")
         arch.setFixedWidth(196)
         al = QVBoxLayout(arch)
         al.setContentsMargins(12, 14, 12, 12)
         al.setSpacing(8)
 
-        ah = QHBoxLayout()
+        self.archive_header = ah = QHBoxLayout()
         at = QLabel("历史会议")
         at.setProperty("class", "CardTitle")
         self.btn_new_session = QPushButton("+ 新建")
@@ -72,8 +72,9 @@ class MeetingPanel(QWidget):
         ah.addWidget(self.btn_new_session)
         al.addLayout(ah)
 
-        sub_hint = QLabel("自动本地保存，关机不丢失")
+        sub_hint = QLabel("会议自动保存到本机")
         sub_hint.setProperty("class", "HintLabel")
+        sub_hint.setWordWrap(True)
         al.addWidget(sub_hint)
 
         self.lst_archives = QListWidget()
@@ -134,7 +135,7 @@ class MeetingPanel(QWidget):
         self.tog_loopback.setEnabled(loop_supported)
         self.tog_loopback.toggled.connect(self._on_toggle_loopback)
 
-        lbl_lb = QLabel("录电脑声音 (线上会)")
+        lbl_lb = QLabel("录电脑声音")
         lbl_lb.setProperty("class", "HintLabel")
         lbl_lb.setToolTip("开启后同时录制耳机/扬声器里的对方发言，并自动区分「我」与「对方」")
 
@@ -242,12 +243,16 @@ class MeetingPanel(QWidget):
         self.apply_palette(self._current_palette())
 
     def fit_viewport(self, width):
-        # Check the viewport, not the content: a wide toolbar can prevent its own shrink.
-        for layout in (self.tools, self.panes):
-            needed = sum(layout.itemAt(i).minimumSize().width() for i in range(layout.count()))
-            needed += layout.contentsMargins().left()+layout.contentsMargins().right()+layout.spacing()
-            horizontal = width >= needed + 196 + 14 + 42 + 12
-            layout.setDirection(QHBoxLayout.LeftToRight if horizontal else QHBoxLayout.TopToBottom)
+        compact = width < 780
+        self.archive_panel.setFixedWidth(146 if compact else 182)
+        self.archive_header.setDirection(QHBoxLayout.TopToBottom if compact else QHBoxLayout.LeftToRight)
+        margin = 10 if compact else 18
+        self.layout().setContentsMargins(margin, 8, margin, 18)
+        available = width - self.archive_panel.width() - 2 * margin - self.layout().spacing()
+        for layout, threshold in ((self.tools, 876), (self.panes, 760)):
+            direction = QHBoxLayout.LeftToRight if available >= threshold else QHBoxLayout.TopToBottom
+            if layout.direction() != direction:
+                layout.setDirection(direction)
 
     def _current_palette(self) -> dict[str, str]:
         return get_palette(str(self.get_cfg().get("ui", {}).get("theme_mode", "time")))
@@ -339,8 +344,8 @@ class MeetingPanel(QWidget):
         if not self._entries_cache:
             self.txt_transcript.setHtml(
                 f'<div style="color:{pal["text_muted"]};font-size:13px;line-height:1.8;padding:8px 2px;">'
-                '点击「开始记录」后，系统会按说话停顿（气口）自动断句并实时落盘保存…<br>'
-                '开启「录电脑声音」后可同时录下线上会议中对方的声音。'
+                '开始记录后，转写内容会自动分段保存。<br>'
+                '开启「录电脑声音」可同时记录对方发言。'
                 '</div>'
             )
             return
@@ -382,7 +387,7 @@ class MeetingPanel(QWidget):
         if not md:
             self.txt_minutes.setHtml(
                 f'<div style="color:{pal["text_muted"]};font-size:13px;line-height:1.8;padding:8px 2px;">'
-                '结束会议或点击「生成纪要」后，这里会自动排版呈现摘要、关键结论与待办事项…'
+                '生成纪要后，这里将显示摘要、结论和待办事项。'
                 '</div>'
             )
             return

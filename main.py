@@ -1,4 +1,4 @@
-"""SUNSEE v3.0.2 — Main Application Entrypoint.
+"""SUNSEE v4.0.0 — Main Application Entrypoint.
 - Unified Single-Stage Frameless App Shell (Home <-> Meeting <-> Settings in one rounded window).
 - Unified Dynamic Capsule Overlay (Standby hint + Live speech waveform + AI thinking in ONE pill).
 - Closed-Loop Meeting Engine (Silero VAD breath segmentation + WASAPI System Loopback + Local Archive).
@@ -150,7 +150,7 @@ class SunseeApp:
         self._ipc_timer.setInterval(350)
         self._ipc_timer.timeout.connect(self._check_show_signal)
         self._ipc_timer.start()
-        logging.info("SUNSEE v3.0.2 ready. Trigger key=%s", self.cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
+        logging.info("SUNSEE v4.0.0 ready. Trigger key=%s", self.cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY))
 
     def _load_config(self) -> dict:
         if not CONFIG_PATH.exists():

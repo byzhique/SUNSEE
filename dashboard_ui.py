@@ -1,4 +1,4 @@
-"""SUNSEE v3.0.2 Pure Settings Panel (embedded inside Frameless Single-Stage Shell).
+"""SUNSEE v4.0.0 Pure Settings Panel (embedded inside Frameless Single-Stage Shell).
 - Zero duplicate brand header, zero redundant 试音沙盒, zero mixed-in Meeting tab!
 - 4 pure settings categories:
   1. 通用与外观 (4-mode appearance, click-to-bind keycap, punctuation habit, AI logic toggle, quiet toggles)
@@ -177,6 +177,7 @@ def _make_setting_row(
     extra: QWidget | None = None,
 ) -> QWidget:
     row = QWidget()
+    row.setObjectName("SettingRow")
     lay = QHBoxLayout(row)
     lay.setContentsMargins(20, 12, 20, 12)
     lay.setSpacing(14)
@@ -245,7 +246,8 @@ class SettingsPanel(QWidget):
         # Clean left navigation rail (no redundant logo/title — already in unified topbar!)
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(206)
+        self.sidebar = sidebar
+        sidebar.setFixedWidth(184)
         sb_lay = QVBoxLayout(sidebar)
         sb_lay.setContentsMargins(14, 14, 14, 16)
         sb_lay.setSpacing(4)
@@ -286,7 +288,7 @@ class SettingsPanel(QWidget):
         status_row.addWidget(status_txt, 1)
         sb_lay.addLayout(status_row)
 
-        ver_lbl = QLabel("  SUNSEE v3.0.2")
+        ver_lbl = QLabel("  SUNSEE v4.0.0")
         ver_lbl.setProperty("class", "SidebarVer")
         ver_lbl.setContentsMargins(6, 2, 6, 0)
         sb_lay.addWidget(ver_lbl)
@@ -299,6 +301,21 @@ class SettingsPanel(QWidget):
         self.stack.addWidget(self._build_history_page())
         main_lay.addWidget(self.stack, 1)
 
+    def fit_viewport(self, width):
+        compact = width < 840
+        if getattr(self, "_compact", None) == compact:
+            return
+        self._compact = compact
+        self.sidebar.setFixedWidth(158 if compact else 184)
+        direction = QHBoxLayout.TopToBottom if compact else QHBoxLayout.LeftToRight
+        self.general_header.setDirection(direction)
+        for row in self.findChildren(QWidget, "SettingRow"):
+            layout = row.layout()
+            layout.setDirection(direction)
+            layout.setContentsMargins(14 if compact else 20, 12, 14 if compact else 20, 12)
+            layout.setSpacing(8 if compact else 14)
+            layout.setAlignment(layout.itemAt(1).layout(), Qt.AlignLeft if compact else Qt.AlignVCenter)
+
     def _make_toggle(self) -> ToggleSwitch:
         t = ToggleSwitch()
         self._toggles.append(t)
@@ -307,6 +324,7 @@ class SettingsPanel(QWidget):
     def _wrap_scroll(self, content: QWidget) -> QScrollArea:
         sc = QScrollArea()
         sc.setWidgetResizable(True)
+        sc.verticalScrollBar().setStyleSheet("QScrollBar:vertical { margin: 4px 0 24px 0; }")
         sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         sc.horizontalScrollBar().setStyleSheet("QScrollBar:horizontal {height:12px;}")
         sc.setFrameShape(QFrame.Shape.NoFrame)
@@ -348,9 +366,10 @@ class SettingsPanel(QWidget):
         lay.setContentsMargins(28, 12, 28, 22)
         lay.setSpacing(14)
 
-        head_row = QHBoxLayout()
+        self.general_header = head_row = QHBoxLayout()
         h_left = QVBoxLayout()
         h_left.setSpacing(2)
+        h_left.setAlignment(Qt.AlignVCenter)
         t = QLabel("通用与外观")
         t.setProperty("class", "PageTitle")
         d = QLabel("自定义外观主题、说话快捷键、断句习惯与静默运行偏好。")
@@ -363,6 +382,7 @@ class SettingsPanel(QWidget):
         self.lbl_status_pill = QLabel("检测中…")
         self.lbl_status_pill.setObjectName("StatusPill")
         self.lbl_status_pill.setWordWrap(True)
+        self.lbl_status_pill.setFixedWidth(258)
         head_row.addWidget(self.lbl_status_pill, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(head_row)
 
@@ -402,7 +422,10 @@ class SettingsPanel(QWidget):
         s1.addWidget(_make_divider())
 
         self.cmb_mic = QComboBox()
-        self.cmb_mic.setMinimumWidth(220)
+        self.cmb_mic.setMinimumWidth(212)
+        self.cmb_mic.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_mic.setMinimumContentsLength(16)
+        self.cmb_mic.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         self.cmb_mic.setMaximumWidth(290)
         self.cmb_mic.currentIndexChanged.connect(self._on_mic_selected)
         btn_refresh_mic = QPushButton("刷新")
@@ -778,7 +801,7 @@ class SettingsPanel(QWidget):
                     ai_txt = "离线转写 · 未配置密钥"
             else:
                 ai_txt = f"Ollama ({llm.get('local', {}).get('model', 'qwen2.5:3b')})"
-            self.lbl_status_pill.setText(f"麦克风 {mic}  ·  {ai_txt}")
+            self.lbl_status_pill.setText(f"{mic}  ·  {ai_txt}")
 
             if IS_MAC:
                 self.mac_ax_banner.setVisible(not is_accessibility_trusted())

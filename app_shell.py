@@ -1,16 +1,12 @@
-"""SUNSEE v3.0 Frameless Unified Single-Stage Window Shell.
-- Eliminates the ugly native Windows system titlebar and duplicate headers.
-- Eliminates multi-window pop-up chaos: Home (500x344), Meeting (1140x720), and Settings (1000x680)
-  all live inside ONE rounded frameless stage that smoothly animates its size around its center!
-- Consistent window controls (⚙ / – / ×) with unified CloseChoiceDialog (Minimize to Tray vs Quit).
-"""
+"""Resizable SUNSEE home, meeting and settings window."""
 from __future__ import annotations
 
+from math import sin, pi
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QEasingCurve, QPoint, QRect, QSize, Qt, QTimer, QVariantAnimation
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtCore import QPropertyAnimation, QEasingCurve, QElapsedTimer, QRectF, QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QRegion, QFont, QColor, QIcon, QPixmap, QPainter, QPen, QLinearGradient, QRadialGradient, QPainterPath
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -35,56 +31,139 @@ from theme import (
 )
 
 
-class _ActionTile(QFrame):
-    """Tactile borderless action card on the Home view."""
+class _ShellCard(QFrame):
+    home = True
+    dark = False
 
-    def __init__(
-        self,
-        icon_kind: str,
-        title: str,
-        subtitle: str,
-        on_click: Callable[[], None],
-        parent: QWidget | None = None,
-    ):
-        super().__init__(parent)
-        self.setObjectName("ActionTile")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._icon_kind = icon_kind
-        self._on_click = on_click
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(0.6, 0.6, -0.6, -0.6)
+        path = QPainterPath()
+        path.addRoundedRect(rect, 26, 26)
+        painter.setClipPath(path)
+        base = QColor("#181b23" if self.dark else "#f6f7fb")
+        base.setAlpha(250)
+        painter.fillPath(path, base)
+        for x, y, radius, tint in [
+            (0.06, 0.46, 0.62, "#ff9568"),
+            (0.97, 0.83, 0.66, "#87b7ff"),
+            (0.57, 0.95, 0.46, "#cfb3fb"),
+        ]:
+            glow = QRadialGradient(x * rect.width(), y * rect.height(), radius * rect.width())
+            color = QColor(tint)
+            color.setAlpha(38 if self.dark else 54)
+            glow.setColorAt(0, color)
+            color.setAlpha(0)
+            glow.setColorAt(1, color)
+            painter.fillPath(path, glow)
+        painter.setClipping(False)
+        painter.setPen(QPen(QColor(255, 255, 255, 48 if self.dark else 220), 1))
+        painter.drawPath(path)
+        painter.end()
 
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(20, 20, 20, 18)
-        lay.setSpacing(0)
 
-        self.icon_lbl = QLabel()
-        self.icon_lbl.setFixedSize(36, 36)
-        self.icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.icon_lbl.setObjectName("TileIconBadge")
-        lay.addWidget(self.icon_lbl)
-        lay.addSpacing(14)
+def _glass_fill(top, bottom, dark):
+    fill = QLinearGradient(0, top, 0, bottom)
+    fill.setColorAt(0, QColor(255, 255, 255, 40 if dark else 216))
+    fill.setColorAt(1, QColor(255, 255, 255, 15 if dark else 110))
+    return fill
 
-        self.title_lbl = QLabel(title)
-        self.title_lbl.setObjectName("TileTitle")
-        lay.addWidget(self.title_lbl)
-        lay.addSpacing(5)
 
-        self.sub_lbl = QLabel(subtitle)
-        self.sub_lbl.setObjectName("TileSub")
-        self.sub_lbl.setWordWrap(True)
-        lay.addWidget(self.sub_lbl)
-        lay.addStretch(1)
+class _DictationDemo(QWidget):
+    """Illustrate the shortcut without touching the audio stream or input focus."""
+    def __init__(self):
+        super().__init__()
+        self.setMinimumHeight(82)
+        self.setAccessibleName("按住快捷键说话，松开后文字出现在光标处的演示")
+        self.colors = get_palette("light")
+        self.key = "鼠标中键"
+        self.mouse = True
+        self.clock = QElapsedTimer()
+        self.timer = QTimer(self, interval=16)
+        self.timer.setTimerType(Qt.PreciseTimer)
+        self.timer.timeout.connect(self.update)
 
-    def mouseReleaseEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-            self._on_click()
-        super().mouseReleaseEvent(event)
+    def showEvent(self, event):
+        self.clock.start()
+        self.timer.start()
 
-    def set_subtitle(self, text: str) -> None:
-        self.sub_lbl.setText(text)
+    def hideEvent(self, event):
+        self.timer.stop()
 
-    def refresh_icon(self, color_hex: str) -> None:
-        ic = make_nav_icon(self._icon_kind, color_hex, 20)
-        self.icon_lbl.setPixmap(ic.pixmap(20, 20))
+    def paintEvent(self, event):
+        t = self.clock.elapsed() % 5600 / 1000
+        held = 0.45 <= t < 2.65
+        colors = self.colors
+        dark = colors["name"] == "dark"
+        accent = QColor(colors["accent"])
+        ink = QColor(colors["text"])
+        line = QColor(255, 255, 255, 56 if dark else 230)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.translate(self.width() / 2, self.height() / 2)
+        scale = min(self.width() / 400, self.height() / 98, 1.65)
+        painter.scale(scale, scale)
+
+        def box(x, y, width, height, radius, fill, stroke=None):
+            painter.setPen(QPen(stroke, 1) if stroke else Qt.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(QRectF(x, y, width, height), radius, radius)
+
+        def label(text, rect, size, color):
+            font = painter.font()
+            font.setPixelSize(size)
+            painter.setFont(font)
+            painter.setPen(color)
+            painter.drawText(rect, Qt.AlignCenter, text)
+
+        face = QLinearGradient(0, -33, 0, 35)
+        face.setColorAt(0, QColor("#474950" if dark else "#ffffff"))
+        face.setColorAt(1, QColor("#292b31" if dark else "#e9e8e5"))
+        edge = QColor("#606269" if dark else "#d4d2d4")
+        if self.mouse:
+            box(-170, -29, 46, 68, 23, QColor(34, 39, 58, 14))
+            box(-170, -34, 46, 68, 23, face, edge)
+            box(-147.5, -34, 1, 31, 0, edge)
+            if held:
+                radius = 10 + 9 * ((t - 0.45) % 1)
+                painter.setPen(QPen(QColor(255, 84, 36, int(150 * (19-radius)/9)), 1.5))
+                painter.setBrush(Qt.NoBrush)
+                painter.drawEllipse(QRectF(-147-radius, -17-radius, radius*2, radius*2))
+            box(-151, -25 + int(held)*2, 8, 16, 4, accent if held else QColor(colors["text_muted"]))
+        else:
+            box(-193, -20, 92, 45, 11, edge)
+            key_rect = QRectF(-193, -24 + int(held)*4, 92, 44)
+            box(key_rect.x(), key_rect.y(), 92, 44, 11, accent if held else face, edge)
+            label(self.key, key_rect, min(14, 82 // max(1, len(self.key))), QColor("white") if held else ink)
+
+        for x in (-87, -80, -73):
+            box(x, -1.5, 3, 3, 1.5, edge)
+        for spread in range(1, 6):
+            box(-58-spread, -21-spread, 242+2*spread, 48+2*spread,
+                20+spread, QColor(20, 28, 55, 5 if dark else 2))
+        box(-58, -24, 242, 48, 20, _glass_fill(-24, 24, dark), line)
+        if held:
+            wave = QColor("#b0bed4" if dark else "#7688a2")
+            strength = min(1.0, (t - 0.45) / 0.25, (2.65 - t) / 0.25)
+            for i in range(27):
+                envelope = sin(pi * i / 26)
+                pulse = (0.5 + 0.5 * sin(8*t - i*0.48)) * (0.7 + 0.3*sin(11*t + i))
+                height = 3 + envelope * strength * (6 + 21*pulse)
+                wave.setAlphaF(0.35 + 0.58 * envelope)
+                box(-16.5 + i*6, -height/2, 3, height, 1.5, wave)
+        else:
+            phrase = "明天就是周五了哦~"
+            text = phrase[:max(0, int((t-2.65)*10))] if t < 5.25 else ""
+            font = painter.font()
+            font.setPixelSize(17)
+            painter.setFont(font)
+            painter.setPen(ink)
+            painter.drawText(QRectF(-33, -23, 206, 46), Qt.AlignLeft | Qt.AlignVCenter, text)
+            width = painter.fontMetrics().horizontalAdvance(text)
+            if t < 3.7 or int(t*3) % 2:
+                box(-30 + width, -10, 2, 20, 1, accent)
+        painter.end()
 
 
 class _TitleBar(QFrame):
@@ -124,7 +203,7 @@ class _TitleBar(QFrame):
 
         b_col = QVBoxLayout()
         b_col.setSpacing(0)
-        self.lbl_brand = QLabel("SUNSEE")
+        self.lbl_brand = _PageTitle("SUNSEE")
         self.lbl_brand.setObjectName("BrandTitle")
         self.lbl_sub = QLabel("声息")
         self.lbl_sub.setObjectName("BrandSub")
@@ -194,12 +273,11 @@ class _ResizeGrip(QWidget):
         if event.button() != Qt.LeftButton:
             return
         w = self.window()
-        if w._anim:
-            w._anim.stop()
         self.origin = event.globalPosition().toPoint()
         self.start = w.geometry()
         self.area = w._work_area()
-        self.minimum = QSize(610,385).boundedTo(self.area.size())
+        minimum = QSize(404, 338) if w.stack.currentIndex() == w.VIEW_HOME else QSize(650, 440)
+        self.minimum = minimum.boundedTo(self.area.size())
 
     def mouseMoveEvent(self, event):
         if self.origin is None or not event.buttons() & Qt.LeftButton:
@@ -223,10 +301,33 @@ class _ResizeGrip(QWidget):
         self.origin = None
 
 
+class _PageTitle(QLabel):
+    def paintEvent(self, event):
+        if self.text() != "SUNSEE":
+            return super().paintEvent(event)
+        font = QFont("Segoe UI")
+        font.setPixelSize(16)
+        font.setWeight(QFont.Bold)
+        font.setLetterSpacing(QFont.AbsoluteSpacing, 1.15)
+        font.setHintingPreference(QFont.PreferNoHinting)
+        outline = QPainterPath()
+        outline.addText(0, 0, font, self.text())
+        bounds = outline.boundingRect()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.translate(1 - bounds.left(), self.height()/2 - bounds.center().y())
+        painter.fillPath(outline, self.palette().windowText())
+
+
 class _Workspace(QScrollArea):
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if isinstance(self.widget(), MeetingPanel):
+        if isinstance(self.widget(), SettingsPanel):
+            # Extend the scrolling surface to the shell edge, clipping only its feet.
+            path = QPainterPath()
+            path.addRoundedRect(QRectF(self.rect()).adjusted(1, -26, -1, -1), 25, 25)
+            self.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        if isinstance(self.widget(), (MeetingPanel, SettingsPanel)):
             self.widget().fit_viewport(self.viewport().width())
 
 
@@ -238,7 +339,7 @@ class SunseeAppWindow(QWidget):
     VIEW_SETTINGS = 2
 
     STAGE_SIZES = {
-        VIEW_HOME: QSize(512, 344),
+        VIEW_HOME: QSize(488, 356),
         VIEW_MEETING: QSize(1140, 720),
         VIEW_SETTINGS: QSize(990, 748),
     }
@@ -281,7 +382,6 @@ class SunseeAppWindow(QWidget):
 
         self._prev_view = self.VIEW_HOME
         self._current_palette_name = ""
-        self._anim: QVariantAnimation | None = None
         self._centered_once = False
 
         outer = QVBoxLayout(self)
@@ -289,7 +389,7 @@ class SunseeAppWindow(QWidget):
         outer.setContentsMargins(m, m, m, m)
         outer.setSpacing(0)
 
-        self.card = QFrame()
+        self.card = _ShellCard()
         self.card.setObjectName("ShellCard")
         self.shadow = QGraphicsDropShadowEffect(self.card)
         self.shadow.setBlurRadius(28)
@@ -316,6 +416,11 @@ class SunseeAppWindow(QWidget):
         card_lay.addWidget(self.top_divider)
 
         # 3-Stage Stack
+        self.transition = QPropertyAnimation(self, b"windowOpacity", self)
+        self.transition.setDuration(165)
+        self.transition.setEasingCurve(QEasingCurve.OutCubic)
+        self.transition.setStartValue(0.66)
+        self.transition.setEndValue(1.0)
         self.stack = QStackedWidget()
         self.home_page = self._build_home_view()
         self.meeting_panel = MeetingPanel(meeting_recorder, get_cfg)
@@ -350,7 +455,8 @@ class SunseeAppWindow(QWidget):
 
         self._preferred_sizes = {}
         self._grips = [_ResizeGrip(self, side) for side in ('n','s','e','w','nw','ne','sw','se')]
-        # Set initial compact Home size
+        for grip in self._grips:
+            grip.show()
         self._sync_stack_size_policies(self.VIEW_HOME)
         init_sz = self._window_size_for(self.VIEW_HOME)
         self.resize(init_sz)
@@ -383,38 +489,60 @@ class SunseeAppWindow(QWidget):
         w = QWidget()
         w.setObjectName("PageCanvas")
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(22, 16, 22, 18)
-        lay.setSpacing(16)
+        lay.setContentsMargins(32, 8, 32, 20)
+        lay.setSpacing(0)
+        lay.addSpacing(9)
 
-        tiles = QHBoxLayout()
-        tiles.setSpacing(14)
+        status = QHBoxLayout()
+        status.setSpacing(10)
+        status.addStretch()
+        dot = QFrame()
+        dot.setFixedSize(10, 10)
+        dot.setObjectName("ReadyDot")
+        status.addWidget(dot, 0, Qt.AlignVCenter)
+        self.ready_title = QLabel("语音输入已就绪")
+        self.ready_title.setObjectName("ReadyTitle")
+        status.addWidget(self.ready_title)
+        status.addStretch()
+        lay.addLayout(status)
+        lay.addSpacing(10)
 
-        self.tile_dictate = _ActionTile(
-            icon_kind="sparkle",
-            title="隐藏到托盘",
-            subtitle="语音输入已就绪\n按住热键在任意软件说话",
-            on_click=self._on_click_dictation,
-        )
-        self.tile_meeting = _ActionTile(
-            icon_kind="mic",
-            title="会议记录",
-            subtitle="智能断句与电脑内录\n结束自动生成结构化纪要",
-            on_click=lambda: self.navigate_to(self.VIEW_MEETING),
-        )
-        tiles.addWidget(self.tile_dictate, 1)
-        tiles.addWidget(self.tile_meeting, 1)
-        lay.addLayout(tiles, 1)
+        self.dictation_hint = QLabel()
+        self.dictation_hint.setObjectName("DictationHint")
+        self.dictation_hint.setAlignment(Qt.AlignCenter)
+        self.dictation_hint.setWordWrap(True)
+        lay.addWidget(self.dictation_hint)
+        self.demo = _DictationDemo()
+        lay.addWidget(self.demo, 1)
 
-        foot = QHBoxLayout()
-        foot.setContentsMargins(4, 0, 4, 0)
-        foot.setSpacing(7)
-        dot = QLabel("●")
-        dot.setStyleSheet("color: #FF5424; font-size: 9px;")
-        self.lbl_home_status = QLabel("就绪")
-        self.lbl_home_status.setProperty("class", "HintLabel")
-        foot.addWidget(dot)
-        foot.addWidget(self.lbl_home_status, 1)
-        lay.addLayout(foot)
+        actions = QHBoxLayout()
+        actions.setSpacing(16)
+        actions.setAlignment(Qt.AlignCenter)
+        self.tile_dictate = QPushButton(" 隐藏到托盘")
+        self.tile_dictate.clicked.connect(self._hide_to_tray)
+        self.tile_meeting = QPushButton(" 会议记录")
+        self.tile_meeting.clicked.connect(lambda: self.navigate_to(self.VIEW_MEETING))
+        for button in (self.tile_dictate, self.tile_meeting):
+            button.setProperty("class", "HomeAction")
+            button.setCursor(Qt.PointingHandCursor)
+            button.setFixedHeight(44)
+            button.setMaximumWidth(176)
+            button.setIconSize(QSize(18, 18))
+            shadow = QGraphicsDropShadowEffect(button)
+            shadow.setBlurRadius(15)
+            shadow.setOffset(0, 4)
+            shadow.setColor(QColor(25, 32, 64, 26))
+            button.setGraphicsEffect(shadow)
+            actions.addWidget(button, 1)
+        self.tile_meeting.setObjectName("MeetingAction")
+        lay.addLayout(actions)
+        lay.addSpacing(16)
+
+        self.lbl_home_status = QLabel()
+        self.lbl_home_status.setObjectName("HomeFooter")
+        self.lbl_home_status.setAlignment(Qt.AlignCenter)
+        self.lbl_home_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        lay.addWidget(self.lbl_home_status)
         return w
 
     def _save_and_refresh_home(self) -> None:
@@ -425,8 +553,9 @@ class SunseeAppWindow(QWidget):
         cfg = self.get_cfg()
         hk = describe_trigger_spec(str(cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY)))
         short_hk = hk.split("（")[0].split("(")[0].strip()
-        self.tile_dictate.set_subtitle(f"语音输入已就绪\n按住 {short_hk} 说话即上屏")
-        self.tile_meeting.set_subtitle("气口智能断句 · 电脑内录\n结束自动生成纪要并归档")
+        self.demo.mouse = cfg.get("hotkey", {}).get("trigger_key", DEFAULT_TRIGGER_KEY) == "mbutton"
+        self.demo.key = short_hk
+        self.dictation_hint.setText(f"任意输入框按住{short_hk}说话，松开即可输入")
 
         mic = self.get_mic_name()
         prov = str(cfg.get("llm", {}).get("active_provider", "cloud")).lower()
@@ -437,11 +566,11 @@ class SunseeAppWindow(QWidget):
                       if str(cloud.get("api_key", "")).strip() else "未配置个人密钥")
         self.lbl_home_status.setText(f"{mic}  ·  {ai_txt}")
 
-    def _on_click_dictation(self) -> None:
-        self._hide_to_tray()
-
     def _sync_topbar_for_view(self, view_idx: int) -> None:
         is_home = view_idx == self.VIEW_HOME
+        self.card.layout().setContentsMargins(0, 0, 0, 14 if view_idx == self.VIEW_MEETING else 0)
+        self.card.home = is_home
+        self.card.update()
         self.titlebar.btn_back.setVisible(not is_home)
         self.titlebar.logo_lbl.setVisible(is_home)
         self.top_divider.setVisible(not is_home)
@@ -487,33 +616,17 @@ class SunseeAppWindow(QWidget):
         elif view_idx == self.VIEW_SETTINGS:
             self.settings_panel.switch_page(settings_tab)
 
+        self.transition.stop()
+        fade = animate and self.isVisible() and cur != view_idx
+        self.setWindowOpacity(self.transition.startValue() if fade else 1.0)
         self._sync_topbar_for_view(view_idx)
         self._sync_stack_size_policies(view_idx)
         self.stack.setCurrentIndex(view_idx)
 
-        for grip in self._grips:
-            grip.setVisible(view_idx != self.VIEW_HOME)
-        if self._anim is not None:
-            self._anim.stop()
-        target_sz = self._window_size_for(view_idx)
-        if not animate or not self.isVisible():
-            self._resize_around_center(target_sz)
-            return
-
-        start_rect = self.geometry()
-        center = start_rect.center()
-        end_rect = QRect(0, 0, target_sz.width(), target_sz.height())
-        end_rect.moveCenter(center)
-        end_rect = self._clamp_to_screen(end_rect)
-
-        anim = QVariantAnimation(self)
-        anim.setDuration(190)
-        anim.setStartValue(start_rect)
-        anim.setEndValue(end_rect)
-        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        anim.valueChanged.connect(lambda val: self.setGeometry(val))
-        self._anim = anim
-        anim.start()
+        # Commit geometry once so text browsers never paint intermediate widths.
+        self._resize_around_center(self._window_size_for(view_idx))
+        if fade:
+            self.transition.start()
 
     def _work_area(self):
         screen = QApplication.screenAt(self.geometry().center()) if self._centered_once else None
@@ -558,9 +671,11 @@ class SunseeAppWindow(QWidget):
         self.shadow.setColor(QColor(0, 0, 0, 125 if pal["name"] == "dark" else 42))
         self.setStyleSheet(build_dashboard_qss(pal))
 
+        self.card.dark = pal["name"] == "dark"
+        self.demo.colors = pal
+        self.tile_dictate.setIcon(make_nav_icon("tray", pal["text"]))
+        self.tile_meeting.setIcon(make_nav_icon("mic", pal["text"]))
         self.titlebar.refresh_icons(pal)
-        self.tile_dictate.refresh_icon(pal["accent_text"])
-        self.tile_meeting.refresh_icon(pal["accent_text"])
         self.meeting_panel.apply_palette(pal)
         self.settings_panel.apply_palette(pal)
         self.settings_panel.seg_theme.blockSignals(True)

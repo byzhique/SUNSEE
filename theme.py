@@ -178,11 +178,18 @@ def get_palette(mode: str) -> dict[str, str]:
 
 
 def build_dashboard_qss(p: dict[str, str]) -> str:
+    dark = p["name"] == "dark"
+    glass_top, glass_bottom = (45, 18) if dark else (212, 95)
+    glass_edge = 56 if dark else 236
+    sheet = "rgba(255,255,255,18)" if dark else "rgba(255,255,255,157)"
+    rail = "rgba(255,255,255,12)" if dark else "rgba(255,255,255,99)"
+    p = dict(p, sidebar=rail, surface_border=f"rgba(255,255,255,{glass_edge})",
+             btn_ghost_bg=sheet, pill_bg=sheet, inset=rail,
+             seg_bg="rgba(110,120,148,34)", divider="rgba(130,140,160,35)")
     return f"""
 QWidget#ShellCard {{
-    background-color: {p['bg']};
-    border: 1px solid {p['shell_border']};
-    border-radius: 18px;
+    background-color: transparent;
+    border: 1px solid transparent;
     color: {p['text']};
     font-family: "PingFang SC", "-apple-system", "SF Pro Text", "Microsoft YaHei UI", "Segoe UI", sans-serif;
 }}
@@ -230,12 +237,12 @@ QPushButton.TopBackBtn:hover {{
 QFrame#Sidebar {{
     background-color: {p['sidebar']};
     border-right: 1px solid {p['sidebar_border']};
-    border-bottom-left-radius: 17px;
+    border-bottom-left-radius: 25px;
 }}
 QFrame#ArchivePane {{
     background-color: {p['sidebar']};
     border: 1px solid {p['surface_border']};
-    border-radius: 14px;
+    border-radius: 18px;
 }}
 QLabel#BrandTitle {{
     color: {p['text']};
@@ -274,32 +281,46 @@ QPushButton.NavBtn[active="true"] {{
     color: {p['nav_active_text']};
     font-weight: 700;
 }}
-QFrame#ActionTile {{
-    background-color: {p['surface']};
-    border: 1px solid {p['surface_border']};
-    border-radius: 16px;
+QFrame#ReadyDot {{
+    background-color: {p['accent']};
+    border-radius: 5px;
 }}
-QFrame#ActionTile:hover {{
-    border: 1px solid {p['accent']};
-    background-color: {p['surface_hover']};
-}}
-QLabel#TileIconBadge {{
-    background-color: {p['accent_soft']};
-    border-radius: 10px;
-}}
-QLabel#TileTitle {{
+QLabel#ReadyTitle {{
     color: {p['text']};
-    font-size: 16px;
-    font-weight: 800;
+    font-size: 23px;
+    font-weight: 600;
 }}
-QLabel#TileSub {{
+QLabel#DictationHint {{
     color: {p['text_secondary']};
-    font-size: 12px;
+    font-size: 14px;
+}}
+QLabel#HomeFooter {{
+    color: {p['text_secondary']};
+    font-size: 11px;
+}}
+QPushButton.HomeAction {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(255,255,255,{glass_top}), stop:1 rgba(255,255,255,{glass_bottom}));
+    color: {p['text']};
+    border: 1px solid rgba(255,255,255,{glass_edge});
+    border-radius: 20px;
+    letter-spacing: 1.3px;
+    font-size: 14px;
+    font-weight: 500;
+}}
+QPushButton.HomeAction:hover {{
+    background: rgba(255,255,255,{55 if dark else 225});
+}}
+QPushButton.HomeAction:focus {{
+    border-color: {p['accent']};
+}}
+QPushButton.HomeAction:pressed {{
+    background: {p['accent_soft']};
 }}
 QFrame.Sheet {{
-    background-color: {p['surface']};
+    background-color: {sheet};
     border: 1px solid {p['surface_border']};
-    border-radius: 15px;
+    border-radius: 18px;
 }}
 QFrame.RowDivider {{
     background-color: {p['divider']};
@@ -317,7 +338,7 @@ QLabel#StatusPill {{
     background-color: {p['pill_bg']};
     color: {p['text_secondary']};
     border: 1px solid {p['surface_border']};
-    border-radius: 13px;
+    border-radius: 11px;
     padding: 4px 12px;
     font-size: 11.5px;
     font-weight: 600;
@@ -505,6 +526,7 @@ QScrollBar::handle:vertical {{
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
 }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 QScrollBar:horizontal {{
     height: 0px;
 }}
@@ -754,6 +776,12 @@ def make_nav_icon(kind: str, color_hex: str, size: int = 18) -> QIcon:
         p.drawEllipse(QRectF(2.5, 2.5, 13.0, 13.0))
         p.drawLine(QPointF(9.0, 5.6), QPointF(9.0, 9.3))
         p.drawLine(QPointF(9.0, 9.3), QPointF(11.8, 10.8))
+    elif kind == "tray":
+        p.drawRoundedRect(QRectF(1.5, 2.5, 15, 13), 3, 3)
+        p.drawLine(QPointF(5, 6), QPointF(9, 6))
+        p.setBrush(QColor(color_hex))
+        p.setPen(Qt.NoPen)
+        p.drawRoundedRect(QRectF(9, 9.5, 5, 3.5), 1, 1)
     elif kind == "mic":
         p.drawRoundedRect(QRectF(6.5, 2.5, 5.0, 8.2), 2.5, 2.5)
         p.drawArc(QRectF(4.2, 6.0, 9.6, 7.6), 0, -180 * 16)

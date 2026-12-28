@@ -63,7 +63,7 @@
 ## 校验下载文件（Windows PowerShell）
 
 ```powershell
-Get-FileHash .\SUNSEE-3.0.2-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\SUNSEE-4.0.0-Windows-x64.zip -Algorithm SHA256
 ```
 
 将输出的哈希值与 Release 页面 `SHA256SUMS.txt` 中的对应行比对一致即可。

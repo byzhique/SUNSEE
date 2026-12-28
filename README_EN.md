@@ -57,7 +57,7 @@ Hold the shortcut in a text field whenever SUNSEE is running. Choose silent logi
 ## Verify SHA-256 (Windows PowerShell)
 
 ```powershell
-Get-FileHash .\SUNSEE-3.0.2-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\SUNSEE-4.0.0-Windows-x64.zip -Algorithm SHA256
 ```
 
 ## Run from source
