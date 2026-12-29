@@ -12,7 +12,7 @@
   <a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-Windows-x64.zip"><strong>Windows x64 · 免安装下载</strong></a>　|　<a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-macOS-beta.zip"><strong>macOS · 测试版下载</strong></a>
 </p>
 
-<p align="center"><img src="docs/v4-home.png" width="488" alt="SUNSEE 4.0 首页与语音输入演示" /></p>
+<p align="center"><img src="docs/v4-home.gif" width="488" alt="SUNSEE 4.0 首页与语音输入演示" /></p>
 
 ## 第一次使用
 

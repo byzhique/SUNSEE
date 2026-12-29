@@ -12,7 +12,7 @@
   <a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-Windows-x64.zip"><strong>Windows x64 · Portable</strong></a>　|　<a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-macOS-beta.zip"><strong>macOS · Download Beta</strong></a>
 </p>
 
-<p align="center"><img src="docs/v4-home.png" width="488" alt="SUNSEE 4.0 · Dictation" /></p>
+<p align="center"><img src="docs/v4-home.gif" width="488" alt="SUNSEE 4.0 · Dictation" /></p>
 
 ## Get started
 
