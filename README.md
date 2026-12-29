@@ -1,64 +1,56 @@
-<p align="center">
-  <img src="assets/sunsee.png" width="96" alt="SUNSEE Logo" />
-</p>
+<p align="center"><img src="assets/sunsee.png" width="80" alt="SUNSEE" /></p>
 
-<h1 align="center">SUNSEE · 声息</h1>
+<h1 align="center">SUNSEE · 声息 4.0.0</h1>
 
-<p align="center">
-  免费开源的桌面端离线 AI 语音输入 & 双路会议纪要工具（Windows / macOS）
-</p>
+<p align="center">按住说话，松开输入。语音在本机转写，会议结束后可用 AI 整理纪要。</p>
 
 <p align="center">
-  <a href="README.md"><strong>简体中文</strong></a> · <a href="README_EN.md">English</a> · <a href="https://github.com/byzhique/SUNSEE/releases">下载最新版本 (Releases)</a> · <a href="https://github.com/byzhique/SUNSEE/issues">问题反馈</a>
+  <a href="README.md">简体中文</a> · <a href="README_EN.md">English</a> · <a href="https://github.com/byzhique/SUNSEE/releases/tag/v4.0.0">更新日志</a> · <a href="https://github.com/byzhique/SUNSEE/issues">问题反馈</a>
 </p>
 
 <p align="center">
-  <img src="docs/quote_wave.gif" width="340" alt="SUNSEE 双引号声波胶囊动效" />
+  <a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-Windows-x64.zip"><strong>Windows x64 · 免安装下载</strong></a>　|　<a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-macOS-beta.zip"><strong>macOS · 测试版下载</strong></a>
 </p>
 
----
+<p align="center"><img src="docs/v4-home.png" width="488" alt="SUNSEE 4.0 首页与语音输入演示" /></p>
 
-> [!IMPORTANT]
-> **官方下载与安全校验**：请仅从本仓库的 [GitHub Releases](https://github.com/byzhique/SUNSEE/releases) 下载安装包，警惕第三方不明站点。由于本项目暂未购买商业代码签名证书，Windows 首次运行时可能弹出 SmartScreen 提示，点击「更多信息 → 仍要运行」即可。下载后可用同版本提供的 **`SHA256SUMS.txt`** 核对文件完整性。
+## 第一次使用
 
-## 两个核心功能
+1. **启动**。Windows 用户将压缩包完整解压到固定目录，双击 `SUNSEE.exe`。macOS 测试版用户解压后运行 `双击安装并启动_SUNSEE.command`，按提示授予麦克风和辅助功能权限。
+2. **说一句话**。看到「语音输入已就绪」后，点进聊天框、邮件或文档。Windows 按住**鼠标中键**，MacBook 按住**右侧 Option（⌥）**。试着说「明天就是周五了哦」，松开后文字会出现在光标处。
+3. **留在后台**。点「隐藏到托盘」后快捷键仍然有效。开启「开机后台静默启动」后，登录系统就能直接使用。要停止运行，在托盘菜单选择「退出 SUNSEE」。
 
-### 1. 任意软件按住说话，松手秒上屏
-- 点进微信、文档、邮件或任意输入框，按住 **右 Option（⌥，macOS）或鼠标中键（Windows）**（可在设置改成任意键或鼠标侧键）直接开口说话，松手文字直接输入到光标处。
-- 说话时光标上方会浮出轻量毛玻璃微条：**不抢窗口焦点、不污染剪贴板**。
-- **默认纯本地离线转写**（基于 SenseVoice-Small int8，CPU 运行、**0 显存占用**）。
-- **可选 AI 整理**：接入自己的云端 API（DeepSeek / 通义千问 / 智谱 / 硅基流动 / Gemini / OpenAI）或本地 Ollama，自动剔除口水词、折叠中途改口，并支持**标准标点**与**空格隔开**两种习惯：
-  - *原话*：`呃那个明天下午三点…哦不对四点吧，跟客户核对一下报价单，顺便把测试包发群里。`
-  - *输出*：`明天下午四点跟客户核对报价单，并把测试包发到群里。`
+## 4.0 的界面变化
 
-### 2. 线上会议双路内录 & AI 自动纪要
-- 戴耳机开腾讯会议、飞书或微信语音时，打开「**录电脑声音**」即可同时录下你的麦克风和对方的声音，并自动标注 **「我」 / 「对方」**。
-- 基于 **Silero VAD 按说话停顿（气口）自然断句**，避免机械按秒硬切劈断句子。
-- 每说一句自动保存在本机，关窗口不丢失；会议结束一键生成排版干净的**会议摘要、关键结论与待办事项**，支持复制或导出 `.md / .txt`。
+- **首页直接显示就绪状态**。动画演示从按下滚轮、出现声波到文字上屏的过程。换了快捷键，首页提示也会跟着变。
+- **三个页面共用玻璃背景和圆角**。切换页面时窗口一次调整到目标尺寸，再短暂淡入，减少文字反复换行造成的跳动。
+- **窗口大小可以调整**。窄窗口下设置项上下排列，给长设备名留出空间。会议逐字稿和纪要在宽窗口并排显示，缩窄后改为上下阅读。
 
-<p align="center">
-  <img src="docs/meeting_preview.png" width="820" alt="SUNSEE 会议记录工作台" />
-</p>
+## 从逐字稿到会议纪要
 
-## 3 步快速上手
+进入「会议记录」并点击「开始记录」。SUNSEE 根据说话停顿自动分段，逐段保存到本机。开启「录电脑声音」可同时记录麦克风和电脑播放的声音，按来源标记为「我」和「对方」。Windows 使用 WASAPI，macOS 需要额外设置 BlackHole 2ch，详见下方说明。
 
-1. **下载解压**
-   - **Windows**：前往 [Releases](https://github.com/byzhique/SUNSEE/releases) 下载免安装 `.zip`，解压后双击 `SUNSEE.exe` 即可使用（可在「设置 → 通用与外观」一键发送桌面快捷方式）。
-   - **macOS**：下载内测 `.zip`，双击包内安装脚本自动部署至「应用程序」，并按系统提示授予「麦克风」与「辅助功能」权限。
-2. **开始说话**
-   - 先点进任意输入框，MacBook 上按住空格键右侧的 **Option（⌥）**，Windows 上按住 **鼠标中键** 说话，松开自动上屏。
-3. **按需接入 AI 密钥**
-   - 默认离线免费转文字；如需 AI 去废话改顺逻辑与生成会议纪要，打开右上角 `⚙ 设置 → AI 改写大脑` 填入你自己的 API Key 即可。
+配置 AI 后，点击「结束并出纪要」即可整理摘要、关键结论和待办事项。支持复制和导出 Markdown 或纯文本。下图用虚构会议展示逐字稿与纪要的对应关系。
 
-## 后台语音输入
+<p align="center"><img src="docs/v4-meeting.png" width="1050" alt="SUNSEE 4.0 会议记录和 AI 纪要" /></p>
 
-启动后即可在输入框按住快捷键说话。首次打开可选择登录后静默启动，也可在「设置 → 通用与外观」中调整。点击 × 默认隐藏到托盘，快捷键继续生效。点击托盘图标可打开首页，使用托盘菜单「退出 SUNSEE」可停止运行。Windows 免安装版请先解压到固定位置，升级后手动打开新版一次以更新已有的自启动路径。
+## 按自己的习惯输入
 
-## 隐私与数据安全
+在「设置 → 通用与外观」中更换快捷键、指定麦克风，或选择标准标点、空格隔开和智能场景。常用人名、产品名可以加入「专属热词库」。
 
-- **不内置任何开发者或赞助密钥**，未填写个人 Key 时软件绝不发起任何联网请求。
-- **程序与数据分离**：个人密钥、专属热词库与历史会议存档均独立保存在你的本机系统目录（Windows: `%LOCALAPPDATA%\SUNSEE`；macOS: `~/Library/Application Support/SUNSEE`，旧版沿用 VOX-ShengXi），后续升级新版本直接替换程序文件夹，配置与记录永不丢失。
-- **防掉线与高权限兼容**：支持手动选择麦克风及拔插/睡眠唤醒自动重连；遇到管理员权限窗口时自动将识别文字复制进剪贴板兜底，并支持一键提权重启。
+<p align="center"><img src="docs/v4-settings.png" width="900" alt="SUNSEE 4.0 通用与外观设置" /></p>
+
+## 离线转写与可选 AI
+
+发布包自带识别模型，基础语音转文字无需 API Key。如需整理口语或生成会议纪要，在「设置 → AI 改写大脑」配置模型。使用云端服务时，待处理的文字会发送给你选择的服务商。
+
+例如，开启 AI 改写后，说「嗯，明天下午三点，不对，四点把初稿发给客户」，可以整理成「明天下午四点把初稿发给客户。」发送前请核对姓名和时间。
+
+- **程序与数据分离**：个人密钥、专属热词库与历史会议存档均独立保存在你的本机系统目录（Windows: `%LOCALAPPDATA%\SUNSEE`；macOS: `~/Library/Application Support/SUNSEE`，旧版沿用 VOX-ShengXi）。
+
+## 升级与下载校验
+
+升级前先备份资料，并从托盘退出旧版。Windows 用户手动运行一次新版程序，可更新已启用的自启动路径。请从本仓库下载，将下面命令的结果与 [SHA256SUMS.txt](https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SHA256SUMS.txt) 对照。
 
 ## 校验下载文件（Windows PowerShell）
 

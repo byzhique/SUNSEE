@@ -1,58 +1,56 @@
-<p align="center">
-  <img src="assets/sunsee.png" width="96" alt="SUNSEE Logo" />
-</p>
+<p align="center"><img src="assets/sunsee.png" width="80" alt="SUNSEE" /></p>
 
-<h1 align="center">SUNSEE</h1>
+<h1 align="center">SUNSEE · 声息 4.0.0</h1>
 
-<p align="center">
-  Free, open-source, local-first desktop AI voice dictation & dual-channel meeting notes (Windows / macOS).
-</p>
+<p align="center">Offline dictation and meeting transcripts for Windows and macOS</p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <a href="README_EN.md"><strong>English</strong></a> · <a href="https://github.com/byzhique/SUNSEE/releases">Download (Releases)</a> · <a href="https://github.com/byzhique/SUNSEE/issues">Issues</a>
+  <a href="README.md">简体中文</a> · <a href="README_EN.md">English</a> · <a href="https://github.com/byzhique/SUNSEE/releases/tag/v4.0.0">Release notes</a> · <a href="https://github.com/byzhique/SUNSEE/issues">Feedback</a>
 </p>
 
 <p align="center">
-  <img src="docs/quote_wave.gif" width="340" alt="SUNSEE quote waveform capsule" />
+  <a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-Windows-x64.zip"><strong>Windows x64 · Portable</strong></a>　|　<a href="https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SUNSEE-4.0.0-macOS-beta.zip"><strong>macOS · Download Beta</strong></a>
 </p>
 
----
+<p align="center"><img src="docs/v4-home.png" width="488" alt="SUNSEE 4.0 · Dictation" /></p>
 
-> [!IMPORTANT]
-> **Official Downloads & Integrity Verification**: Download binaries exclusively from [GitHub Releases](https://github.com/byzhique/SUNSEE/releases). Because builds are currently unsigned, Windows SmartScreen may show a warning on first launch ("More info → Run anyway"). Always verify your download against the matching **`SHA256SUMS.txt`** attached to each release.
+## Get started
 
-## Two Core Features
+1. **Launch SUNSEE.** On Windows, extract the full archive to a permanent folder and run `SUNSEE.exe`. For the macOS beta, extract the archive, run `双击安装并启动_SUNSEE.command` and grant microphone and accessibility access.
+2. **Dictate.** When the home screen shows that dictation is ready, place the cursor in a text field. Hold the **middle mouse button** on Windows or **Right Option (⌥)** on macOS. Speak and release to insert the text.
+3. **Keep it available.** Hide the window to the tray. Enable silent startup at login to use the shortcut without opening the window each day. Quit from the tray menu to stop SUNSEE.
 
-### 1. Push-to-Talk Voice Dictation Anywhere
-- Click into any text field and hold **Right Option (⌥) on macOS** or the **middle mouse button on Windows** (fully customizable in Settings). Release to inject text directly at your cursor.
-- A lightweight translucent capsule floats right above your cursor: **never steals focus and never overwrites your clipboard**.
-- **Offline speech recognition by default** (powered by SenseVoice-Small int8 on CPU, **0 GPU VRAM**).
-- **Optional AI refinement**: bring your own API key (DeepSeek, Qwen, GLM, SiliconFlow, Gemini, OpenAI) or local Ollama to remove filler words and fold mid-sentence self-corrections.
+## What changed in 4.0
 
-### 2. Dual-Channel Meeting Recorder & AI Minutes
-- On Windows, toggle **System Audio Loopback** to capture both your microphone and remote participants in online calls (even with headphones on), automatically labeled **Me / Other**.
-- Uses **Silero VAD pause detection** so sentences stay intact instead of being chopped mid-word.
-- Every transcript and generated summary is auto-saved locally and exportable as `.md` / `.txt`.
+- The home screen shows readiness and demonstrates how a press becomes a waveform and then text. The hint follows your shortcut.
+- Home, meetings and settings share a translucent background and rounded corners. A short fade after resizing reduces text reflow during navigation.
+- On smaller screens, settings controls move below their labels. The transcript and minutes stack vertically and return to a side-by-side view when space allows.
 
-<p align="center">
-  <img src="docs/meeting_preview.png" width="820" alt="SUNSEE Meeting Workspace" />
-</p>
+## From transcript to minutes
 
-## Quick Start
+Start a recording in the meeting workspace. SUNSEE splits speech at pauses and saves each segment locally. Enable computer audio to capture both sides of a call. Labels indicate the microphone and playback channels. Windows uses WASAPI. The macOS beta requires BlackHole 2ch as described below.
 
-1. Download the archive from [Releases](https://github.com/byzhique/SUNSEE/releases) (Windows portable `.zip` or macOS installer `.zip`).
-2. Hold **Right Option (⌥) on macOS** or the **middle mouse button on Windows** in any app to dictate, release to type.
-3. Optionally open **Settings → AI Brain** to enter your own cloud API key or connect local Ollama for smart rewriting and meeting summaries.
+With AI configured, end the recording to generate a summary, decisions and action items. Copy the results or export Markdown or plain text. This example uses a fictional meeting.
 
-## Privacy & Reliability
+<p align="center"><img src="docs/v4-meeting.png" width="1050" alt="SUNSEE 4.0 · Meeting" /></p>
 
-- **No embedded API keys**: without your own key, SUNSEE runs 100% offline.
+## Personalize dictation
+
+Choose a microphone, shortcut, punctuation style and theme in Settings. Add names and product terms to your custom vocabulary.
+
+<p align="center"><img src="docs/v4-settings.png" width="900" alt="SUNSEE 4.0 · Settings" /></p>
+
+## Offline transcription and optional AI
+
+The downloads include recognition models. Basic dictation needs no API key. Configure a model in AI settings for rewriting or meeting minutes. When using a cloud provider, the text to be processed is sent to that provider.
+
+For example, a rewrite can turn “Um, send the draft at three, actually four tomorrow” into “Send the draft at four tomorrow.” Review names and times before sending.
+
 - **Upgrade-safe user data**: configs, custom hotwords, and meeting archives live separately in `%LOCALAPPDATA%\SUNSEE` (Windows) or `~/Library/Application Support/SUNSEE` (macOS, existing installations retain VOX-ShengXi).
-- **Hot-plug mic self-healing & UAC fallback**: auto-reconnects microphones after unplug/sleep, and copies text to clipboard if the focused window runs elevated.
 
-## Background dictation
+## Upgrading and verifying downloads
 
-Hold the shortcut in a text field whenever SUNSEE is running. Choose silent login startup on first launch or in Settings. Closing the window hides it to the tray by default. Click the tray icon to reopen, or quit from its menu. On Windows, extract to a stable folder and run the new version once after exiting the old one to refresh an existing login entry.
+Exit the old version before opening the new one. Run the new Windows executable once to refresh an existing startup entry. Back up your data before upgrading. Compare the hash below with [SHA256SUMS.txt](https://github.com/byzhique/SUNSEE/releases/download/v4.0.0/SHA256SUMS.txt).
 
 ## Verify SHA-256 (Windows PowerShell)
 
