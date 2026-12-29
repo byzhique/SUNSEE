@@ -108,3 +108,14 @@ Windows 通过 WASAPI 录电脑声音。macOS 需安装 BlackHole 2ch，在「�
 ## 开源协议
 
 本项目基于 **[GNU GPL-3.0](LICENSE)** 协议开源。欢迎提 Issue 反馈问题或建议。
+
+<details>
+<summary>☕ 请我喝杯咖啡</summary>
+
+如果声息帮你省下了一点时间，欢迎请我喝杯咖啡。给项目点一颗 Star 也是一份支持。谢谢你！
+
+| 微信支付 | 支付宝 |
+| :---: | :---: |
+| <img src="docs/support-wechat.png" width="196" alt="微信支付" /> | <img src="docs/support-alipay.png" width="196" alt="支付宝" /> |
+
+</details>

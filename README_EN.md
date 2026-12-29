@@ -106,3 +106,14 @@ Windows uses WASAPI. On macOS install BlackHole 2ch. In Audio MIDI Setup, create
 ## License
 
 Released under the **[GNU GPL-3.0](LICENSE)** license.
+
+<details>
+<summary>☕ Buy me a coffee</summary>
+
+If SUNSEE saves you time, you’re welcome to buy me a coffee. A star on GitHub is also appreciated. Thank you!
+
+| WeChat Pay | Alipay |
+| :---: | :---: |
+| <img src="docs/support-wechat.png" width="196" alt="WeChat Pay" /> | <img src="docs/support-alipay.png" width="196" alt="Alipay" /> |
+
+</details>
